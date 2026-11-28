@@ -127,3 +127,7 @@ Rishad — [github.com/rishad0x](https://github.com/rishad0x)
 ## License
 
 TurboDM is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) — free for personal, educational, and noncommercial use. Commercial use, selling, and resale are not permitted.
+
+## Third-party components
+
+TurboDM bundles [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) and a GPL-licensed build of [FFmpeg](https://ffmpeg.org) via [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static). The FFmpeg license text ships inside the installer; the corresponding source is available from the [ffmpeg-static repository](https://github.com/eugeneware/ffmpeg-static) and [ffmpeg.org](https://ffmpeg.org/download.html).
