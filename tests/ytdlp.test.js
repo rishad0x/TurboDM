@@ -13,6 +13,8 @@ import {
     formatDuration,
     getBinaryCandidates,
     parseSumsForAsset,
+    parseTagFromLocation,
+    repoForChannel,
     SUPPORTED_BROWSERS,
     MERGE_FORMATS
 } from "../engine/ytdlp.js";
@@ -84,6 +86,12 @@ describe("classifyYtDlpError", () => {
     test("maps browser cookie extraction failures", () => {
         expect(classifyYtDlpError("Could not find chrome cookies database").kind).toBe("browser-cookies");
         expect(classifyYtDlpError("cookies database is locked").kind).toBe("browser-cookies");
+    });
+
+    test("maps missing-format errors to the format kind with retry advice", () => {
+        const r = classifyYtDlpError("ERROR: [youtube] Wdf3mDJSbvc: Requested format is not available. Use --list-formats for a list of available formats");
+        expect(r.kind).toBe("format");
+        expect(r.message).toMatch(/quality|cookie|update/i);
     });
 
     test("returns null for unknown text and empty input", () => {
@@ -171,14 +179,14 @@ describe("buildDownloadArgs", () => {
         expect(args.join(" ")).toContain("--audio-format mp3");
     });
 
-    test("explicit format id that needs audio gets +bestaudio fallback", () => {
+    test("explicit format id that needs audio gets +bestaudio then /b fallback", () => {
         const args = buildDownloadArgs(url, { formatId: "137", formatNeedsAudio: true });
-        expect(args.join(" ")).toContain("-f 137+bestaudio/137");
+        expect(args.join(" ")).toContain("-f 137+bestaudio/137/b");
     });
 
-    test("explicit format id alone stays bare", () => {
+    test("explicit format id falls back to /b so rotated ids do not hard-fail", () => {
         const args = buildDownloadArgs(url, { formatId: "hls-1080" });
-        expect(args.join(" ")).toContain("-f hls-1080");
+        expect(args.join(" ")).toContain("-f hls-1080/b");
     });
 
     test("format id whitelist blocks flag injection", () => {
@@ -326,6 +334,31 @@ describe("getBinaryCandidates", () => {
 describe("constants", () => {
     test("merge formats are the yt-dlp-safe set", () => {
         expect(MERGE_FORMATS).toEqual(["mp4", "mkv", "webm"]);
+    });
+});
+
+describe("repoForChannel", () => {
+    test("maps each update channel to its GitHub repo, defaulting to stable", () => {
+        expect(repoForChannel("stable")).toBe("yt-dlp/yt-dlp");
+        expect(repoForChannel("nightly")).toBe("yt-dlp/yt-dlp-nightly-builds");
+        expect(repoForChannel("master")).toBe("yt-dlp/yt-dlp-master-builds");
+        expect(repoForChannel("bogus")).toBe("yt-dlp/yt-dlp");
+        expect(repoForChannel(undefined)).toBe("yt-dlp/yt-dlp");
+    });
+});
+
+describe("parseTagFromLocation", () => {
+    test("extracts the tag from a releases/latest redirect Location", () => {
+        expect(parseTagFromLocation("https://github.com/yt-dlp/yt-dlp/releases/tag/2026.11.23")).toBe("2026.11.23");
+        expect(parseTagFromLocation("https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/tag/2026.11.24.232815/")).toBe("2026.11.24.232815");
+        expect(parseTagFromLocation("https://github.com/yt-dlp/yt-dlp/releases/tag/v1.2.3?foo=bar")).toBe("v1.2.3");
+    });
+
+    test("returns null for missing or malformed locations", () => {
+        expect(parseTagFromLocation(null)).toBeNull();
+        expect(parseTagFromLocation("")).toBeNull();
+        expect(parseTagFromLocation("https://github.com/yt-dlp/yt-dlp/releases")).toBeNull();
+        expect(parseTagFromLocation("https://example.com/other/path")).toBeNull();
     });
 });
 

@@ -11,12 +11,18 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const GITHUB_REPO = "yt-dlp/yt-dlp";
-const GITHUB_API_LATEST = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-const GITHUB_LATEST_DOWNLOAD = `https://github.com/${GITHUB_REPO}/releases/latest/download`;
+// Update channels resolve against their own GitHub repos via the plain
+// releases/latest redirect — never the rate-limited GitHub API, and never
+// yt-dlp's built-in self-updater (updates.yt-dlp.org, which no longer resolves).
+const CHANNEL_REPOS = {
+    stable: "yt-dlp/yt-dlp",
+    nightly: "yt-dlp/yt-dlp-nightly-builds",
+    master: "yt-dlp/yt-dlp-master-builds"
+};
+const GITHUB_LATEST_DOWNLOAD = `https://github.com/yt-dlp/yt-dlp/releases/latest/download`;
 const HTTP_TIMEOUT_MS = 15000;
 const DOWNLOAD_IDLE_TIMEOUT_MS = 30000;
-const VERIFY_TIMEOUT_MS = 12000;
+const VERIFY_TIMEOUT_MS = 25000;
 const VERSION_RE = /^\d{4}\.\d{2}\.\d{2}/;
 
 
@@ -102,6 +108,12 @@ export function classifyYtDlpError(text) {
     if (t.includes("unsupported url")) {
         return { kind: "unsupported", message: "This URL is not supported by yt-dlp." };
     }
+    if (t.includes("requested format is not available")) {
+        return {
+            kind: "format",
+            message: "The site returned no usable format — the chosen quality may no longer exist, or the site is bot-gating this request. Retry, pick a different quality or cookie profile, or update yt-dlp (Settings → yt-dlp)."
+        };
+    }
     if (t.includes("is not a valid url")) {
         return { kind: "invalid", message: "The URL is not valid." };
     }
@@ -154,7 +166,9 @@ function formatSelectionArgs(options, hasFfmpeg) {
         if (!FORMAT_ID_RE.test(id)) {
             throw new Error(`Invalid format id: "${id}"`);
         }
-        const expr = options.formatNeedsAudio ? `${id}+bestaudio/${id}` : id;
+        // Site can rotate format ids between probe and download; /b keeps the
+        // download alive by falling back to the best single file instead of failing.
+        const expr = options.formatNeedsAudio ? `${id}+bestaudio/${id}/b` : `${id}/b`;
         return ["-f", expr];
     }
 
@@ -593,23 +607,29 @@ export function getBinaryCandidates(platform = process.platform, arch = process.
 }
 
 
-export async function fetchLatestReleaseInfo() {
+export function repoForChannel(channel) {
+    return CHANNEL_REPOS[channel] || CHANNEL_REPOS.stable;
+}
+
+export function parseTagFromLocation(location) {
+    if (!location || typeof location !== "string") return null;
+    const m = /\/tag\/([^/?#]+)/.exec(location);
+    return m ? decodeURIComponent(m[1]) : null;
+}
+
+export async function fetchLatestTag(channel = "stable") {
+    const repo = repoForChannel(channel);
     try {
-        const res = await fetch(GITHUB_API_LATEST, {
-            headers: { "User-Agent": "TurboDM", "Accept": "application/vnd.github+json" },
+        const res = await fetch(`https://github.com/${repo}/releases/latest`, {
+            headers: { "User-Agent": "TurboDM" },
+            redirect: "manual",
             signal: AbortSignal.timeout(HTTP_TIMEOUT_MS)
         });
-        if (res.ok) {
-            const data = await res.json();
-            if (data && Array.isArray(data.assets)) {
-                return {
-                    tag: data.tag_name,
-                    assets: data.assets.map(a => ({ name: a.name, downloadUrl: a.browser_download_url }))
-                };
-            }
-        }
+        // GitHub answers releases/latest with a 302 whose Location ends in the tag.
+        const tag = parseTagFromLocation(res.headers.get("location"));
+        if (tag && VERSION_RE.test(tag)) return tag;
     } catch (_) {}
-    return { tag: "latest", assets: null };
+    return null;
 }
 
 
@@ -695,22 +715,34 @@ async function downloadFileTo(url, destPath, onProgress) {
     }
 }
 
+// Leftovers from processes killed mid-download (the .finally cleanup never ran).
+function cleanStaleTempFiles(binDir) {
+    try {
+        for (const f of fs.readdirSync(binDir)) {
+            if (!f.includes(".tmp_")) continue;
+            const p = path.join(binDir, f);
+            try {
+                if (Date.now() - fs.statSync(p).mtimeMs > 60 * 60 * 1000) fs.unlinkSync(p);
+            } catch (_) {}
+        }
+    } catch (_) {}
+}
 
-export async function downloadAndVerifyAsset(candidate, releaseInfo, onProgress = null) {
+
+export async function downloadAndVerifyAsset(candidate, { repo = "yt-dlp/yt-dlp", tag = null } = {}, onProgress = null) {
     const binDir = resolveWritableBinDir();
     const localPath = path.join(binDir, candidate.filename);
     const tempDownloadPath = `${localPath}.tmp_${Date.now()}`;
     const sumsTempPath = path.join(binDir, `SHA2-256SUMS.tmp_${Date.now()}`);
+    cleanStaleTempFiles(binDir);
 
     try {
-                let assetUrl = `${GITHUB_LATEST_DOWNLOAD}/${candidate.asset}`;
-        let sumsUrl = `${GITHUB_LATEST_DOWNLOAD}/SHA2-256SUMS`;
-        if (releaseInfo && Array.isArray(releaseInfo.assets)) {
-            const asset = releaseInfo.assets.find(a => a.name === candidate.asset);
-            const sums = releaseInfo.assets.find(a => a.name === "SHA2-256SUMS");
-            if (asset) assetUrl = asset.downloadUrl;
-            if (sums) sumsUrl = sums.downloadUrl;
-        }
+                // Pinned tag avoids a redirect race between the sums and binary downloads.
+        const baseUrl = tag
+            ? `https://github.com/${repo}/releases/download/${tag}`
+            : `${GITHUB_LATEST_DOWNLOAD.replace("yt-dlp/yt-dlp", repo)}`;
+        const assetUrl = `${baseUrl}/${candidate.asset}`;
+        const sumsUrl = `${baseUrl}/SHA2-256SUMS`;
 
                 let expectedHash;
         try {
@@ -751,14 +783,49 @@ export async function downloadAndVerifyAsset(candidate, releaseInfo, onProgress 
 }
 
 let activeBinaryConfig = null;
+let ensureInFlight = null;
 
 
-export async function ensureBinary(forceDownload = false) {
+async function downloadCandidates(candidates, { repo, tag }, onProgress = null) {
+    const errors = [];
+    for (const candidate of candidates) {
+        // One retry per candidate: the observed failures are transient stalls,
+        // and a second pass through the same URL usually completes.
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+                return await downloadAndVerifyAsset(candidate, { repo, tag }, onProgress);
+            } catch (err) {
+                errors.push(`${candidate.asset}${attempt > 1 ? " (retry)" : ""}: ${err.message}`);
+            }
+        }
+    }
+    throw new Error(
+        "Could not download the yt-dlp engine — GitHub may be unreachable or blocked on this network.\n" +
+        "Check your internet connection or firewall, then retry from Settings → yt-dlp → Update.\n" +
+        errors.join("\n")
+    );
+}
+
+
+export async function ensureBinary(forceDownload = false, channel = "stable") {
     if (!forceDownload && activeBinaryConfig) {
         return activeBinaryConfig;
     }
+    if (!forceDownload && ensureInFlight) {
+        return ensureInFlight;
+    }
+    const job = _ensureBinary(forceDownload, channel);
+    if (!forceDownload) {
+        ensureInFlight = job;
+        job.finally(() => { if (ensureInFlight === job) ensureInFlight = null; });
+    }
+    return job;
+}
 
+
+async function _ensureBinary(forceDownload, channel) {
     const candidates = getBinaryCandidates();
+    const repo = repoForChannel(channel);
 
         if (!forceDownload) {
         const dirs = getBinDirCandidates();
@@ -788,18 +855,9 @@ export async function ensureBinary(forceDownload = false) {
         }
     }
 
-        const releaseInfo = await fetchLatestReleaseInfo();
-    const errors = [];
-    for (const candidate of candidates) {
-        try {
-            const result = await downloadAndVerifyAsset(candidate, releaseInfo);
-            activeBinaryConfig = result;
-            return activeBinaryConfig;
-        } catch (err) {
-            errors.push(`${candidate.asset}: ${err.message}`);
-        }
-    }
-    throw new Error(`Could not obtain a working yt-dlp binary.\n${errors.join("\n")}`);
+        const result = await downloadCandidates(candidates, { repo, tag: null });
+    activeBinaryConfig = result;
+    return result;
 }
 
 
@@ -821,10 +879,23 @@ export async function updateBinary(channel = "stable") {
     if (!config.managed) {
         throw new Error("yt-dlp is a system install — TurboDM does not self-update binaries it does not own. Update it via your package manager.");
     }
-    const { stdout } = await exec(["--update-to", channel], { timeout: 300000 });
-        activeBinaryConfig = null;
-    const updated = await ensureBinary(true);
-    return { message: stdout.trim(), version: await getVersion(), path: updated.path };
+
+    const tag = await fetchLatestTag(channel);
+    if (!tag) {
+        throw new Error("Could not reach github.com to check the latest yt-dlp version. Check your connection and try again.");
+    }
+
+    const current = await getVersion();
+    if (current && (current === tag || tag.startsWith(`${current}.`))) {
+        return { message: `Already up to date (yt-dlp ${current}, channel: ${channel})`, version: current, path: config.path, updated: false };
+    }
+
+    // Single SHA-verified download from the channel's own repo — no yt-dlp
+    // self-updater (updates.yt-dlp.org is gone) and no GitHub API rate limits.
+    const result = await downloadCandidates(getBinaryCandidates(), { repo: repoForChannel(channel), tag });
+    activeBinaryConfig = result;
+    const version = await getVersion();
+    return { message: `Updated to yt-dlp ${version || tag} (channel: ${channel})`, version, path: result.path, updated: true };
 }
 
 
