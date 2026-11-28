@@ -2467,7 +2467,6 @@ function setupSettingsUI() {
             try {
                 const current = await api.appUpdateStatus();
                 if (current.portable || !current.supported) {
-                    // Portable/dev builds can't self-update — the Releases page is the update path.
                     await api.openExternal(APP_RELEASES_URL);
                     await renderAppUpdateStatus(current);
                     return;
@@ -2858,6 +2857,5 @@ function setupIPCListeners() {
                 }
             });
         }
-        // Passive checks never toast on errors or not-available — silent by design.
     });
 }

@@ -11,9 +11,6 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Update channels resolve against their own GitHub repos via the plain
-// releases/latest redirect — never the rate-limited GitHub API, and never
-// yt-dlp's built-in self-updater (updates.yt-dlp.org, which no longer resolves).
 const CHANNEL_REPOS = {
     stable: "yt-dlp/yt-dlp",
     nightly: "yt-dlp/yt-dlp-nightly-builds",
@@ -166,8 +163,6 @@ function formatSelectionArgs(options, hasFfmpeg) {
         if (!FORMAT_ID_RE.test(id)) {
             throw new Error(`Invalid format id: "${id}"`);
         }
-        // Site can rotate format ids between probe and download; /b keeps the
-        // download alive by falling back to the best single file instead of failing.
         const expr = options.formatNeedsAudio ? `${id}+bestaudio/${id}/b` : `${id}/b`;
         return ["-f", expr];
     }
@@ -715,7 +710,6 @@ async function downloadFileTo(url, destPath, onProgress) {
     }
 }
 
-// Leftovers from processes killed mid-download (the .finally cleanup never ran).
 function cleanStaleTempFiles(binDir) {
     try {
         for (const f of fs.readdirSync(binDir)) {
@@ -737,7 +731,6 @@ export async function downloadAndVerifyAsset(candidate, { repo = "yt-dlp/yt-dlp"
     cleanStaleTempFiles(binDir);
 
     try {
-                // Pinned tag avoids a redirect race between the sums and binary downloads.
         const baseUrl = tag
             ? `https://github.com/${repo}/releases/download/${tag}`
             : `${GITHUB_LATEST_DOWNLOAD.replace("yt-dlp/yt-dlp", repo)}`;
@@ -789,8 +782,6 @@ let ensureInFlight = null;
 async function downloadCandidates(candidates, { repo, tag }, onProgress = null) {
     const errors = [];
     for (const candidate of candidates) {
-        // One retry per candidate: the observed failures are transient stalls,
-        // and a second pass through the same URL usually completes.
         for (let attempt = 1; attempt <= 2; attempt++) {
             try {
                 return await downloadAndVerifyAsset(candidate, { repo, tag }, onProgress);
@@ -890,8 +881,6 @@ export async function updateBinary(channel = "stable") {
         return { message: `Already up to date (yt-dlp ${current}, channel: ${channel})`, version: current, path: config.path, updated: false };
     }
 
-    // Single SHA-verified download from the channel's own repo — no yt-dlp
-    // self-updater (updates.yt-dlp.org is gone) and no GitHub API rate limits.
     const result = await downloadCandidates(getBinaryCandidates(), { repo: repoForChannel(channel), tag });
     activeBinaryConfig = result;
     const version = await getVersion();

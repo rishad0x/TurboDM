@@ -1,9 +1,3 @@
-// Main-process glue around electron-updater: check → ask → download → install.
-// Ask-first: nothing downloads until the renderer explicitly calls download().
-// Portable builds cannot self-update (electron-updater limitation) and report
-// supported:false so the renderer can offer a Releases link instead.
-// Uses GitHub Releases via the app-update.yml electron-builder emits from the
-// "publish" config (owner rishad0x, repo TurboDM).
 import { app } from "electron";
 
 let autoUpdater = null;
@@ -111,7 +105,5 @@ export function installAppUpdate() {
     if (!autoUpdater || !state.downloaded) {
         throw new Error("No downloaded update to install");
     }
-    // Assisted NSIS installer (oneClick: false) shows its wizard and, with
-    // isForceRunAfter, relaunches TurboDM when it finishes.
     autoUpdater.quitAndInstall(false, true);
 }

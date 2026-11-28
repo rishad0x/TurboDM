@@ -650,8 +650,6 @@ async function initEngine() {
     });
     await taskManager.init();
 
-    // Updater init comes last: if it fails, downloads/settings keep working
-    // and the IPC handlers degrade to supported:false.
     try {
         appUpdaterMod = await import("./app-updater.js");
         await appUpdaterMod.initAppUpdater((payload) => {
@@ -674,7 +672,6 @@ function maybeAutoUpdateYtdlp() {
     } catch (_) {}
 }
 
-// Passive startup check: only announces availability, never downloads.
 function maybeCheckForAppUpdate() {
     try {
         if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;

@@ -1,7 +1,3 @@
-// Derives friendly quality tiers from a yt-dlp probe's format list, e.g.
-// "Highest quality — video 1080p + best audio", descending heights, audio-only.
-// Pure module — no Electron, no process — so it is unit-testable.
-
 function fmtHeight(f) {
     return f.height ? `${f.height}p` : "video";
 }
@@ -43,7 +39,6 @@ export function deriveQualityOptions(formats, hasFfmpeg = true) {
     const options = [];
 
     if (hasFfmpeg && video.length) {
-        // Merging available: any video track + the best audio track.
         const top = video[0];
         const topLabel = top.height ? `video ${top.height}p` : "video";
         options.push({
@@ -60,7 +55,6 @@ export function deriveQualityOptions(formats, hasFfmpeg = true) {
             });
         }
     } else if (!hasFfmpeg && combined.length) {
-        // No ffmpeg: only pre-combined (progressive) files are downloadable.
         const top = combined[0];
         options.push({
             value: "q:max",
@@ -76,8 +70,6 @@ export function deriveQualityOptions(formats, hasFfmpeg = true) {
             });
         }
     }
-    // Without ffmpeg, video-only tracks can't be merged into a playable file — skipped.
-
     if (audio.length || list.some(f => f.hasAudio)) {
         const best = audio[0];
         const detail = best ? `(${best.ext || "?"} · ${Math.round(best.tbr || 0)}k)` : "";

@@ -151,7 +151,6 @@ describe("mergeSettings", () => {
     });
 
     test("autoCheckAppUpdates defaults on for pre-existing stores and honors stored value", () => {
-        // pre-updater settings files have no autoCheckAppUpdates key → default
         expect(mergeSettings({}, defaults).autoCheckAppUpdates).toBe(true);
         expect(mergeSettings({ autoCheckAppUpdates: false }, defaults).autoCheckAppUpdates).toBe(false);
         expect(sanitizeSettings({ autoCheckAppUpdates: "yes" }).errors.length).toBe(1);

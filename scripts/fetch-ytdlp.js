@@ -1,9 +1,4 @@
 #!/usr/bin/env bun
-// Fetches the current stable yt-dlp.exe into bin/ before packaging so the
-// installer ships a working engine. Runtime downloads proved unreliable
-// (stalls, blocked GitHub, rate-limited checks) — a bundled, SHA-verified
-// binary removes the first-run failure entirely; the in-app updater
-// (engine/ytdlp.js) keeps it current afterwards.
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -28,8 +23,6 @@ async function fetchLatestTag() {
 }
 
 async function downloadFileTo(url, destPath) {
-    // No total cap — this connection is slow to GitHub's CDN — but abort when
-    // data stops flowing for 30s (the engine's own stall behavior).
     const controller = new AbortController();
     let idleTimer = null;
     const armIdle = () => {
