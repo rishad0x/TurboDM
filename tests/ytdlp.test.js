@@ -15,6 +15,7 @@ import {
     parseSumsForAsset,
     parseTagFromLocation,
     repoForChannel,
+    asarUnpackPath,
     isUpToDate,
     SUPPORTED_BROWSERS,
     MERGE_FORMATS
@@ -372,6 +373,20 @@ describe("parseTagFromLocation", () => {
         expect(parseTagFromLocation("")).toBeNull();
         expect(parseTagFromLocation("https://github.com/yt-dlp/yt-dlp/releases")).toBeNull();
         expect(parseTagFromLocation("https://example.com/other/path")).toBeNull();
+    });
+});
+
+describe("asarUnpackPath", () => {
+    test("rewrites packaged asar paths to their unpacked location", () => {
+        expect(asarUnpackPath(String.raw`C:\app\resources\app.asar\node_modules\ffmpeg-static\ffmpeg.exe`))
+            .toBe(String.raw`C:\app\resources\app.asar.unpacked\node_modules\ffmpeg-static\ffmpeg.exe`);
+    });
+
+    test("leaves already-unpacked and normal paths untouched", () => {
+        expect(asarUnpackPath(String.raw`C:\app\resources\app.asar.unpacked\ffmpeg.exe`))
+            .toBe(String.raw`C:\app\resources\app.asar.unpacked\ffmpeg.exe`);
+        expect(asarUnpackPath(String.raw`C:\Program Files\ffmpeg.exe`)).toBe(String.raw`C:\Program Files\ffmpeg.exe`);
+        expect(asarUnpackPath(null)).toBeNull();
     });
 });
 

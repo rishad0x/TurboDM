@@ -437,10 +437,15 @@ export async function getFfmpegPath() {
     return cachedDiscovery("ffmpeg", discoverFfmpegPath);
 }
 
+export function asarUnpackPath(p) {
+    if (typeof p !== "string" || !p.includes("app.asar")) return p;
+    return p.replace(/app\.asar(?!\.unpacked)/g, "app.asar.unpacked");
+}
+
 async function discoverFfmpegPath() {
             try {
         const require = createRequire(import.meta.url);
-        const ffmpegStatic = require("ffmpeg-static");
+        const ffmpegStatic = asarUnpackPath(require("ffmpeg-static"));
         if (ffmpegStatic && fs.existsSync(ffmpegStatic)) {
             return ffmpegStatic;
         }
@@ -459,8 +464,8 @@ async function discoverFfmpegPath() {
     try {
         const require = createRequire(import.meta.url);
         const ffmpegInstaller = require("@ffmpeg-installer/ffmpeg");
-        if (ffmpegInstaller && ffmpegInstaller.path && fs.existsSync(ffmpegInstaller.path)) {
-            return ffmpegInstaller.path;
+        if (ffmpegInstaller && ffmpegInstaller.path && fs.existsSync(asarUnpackPath(ffmpegInstaller.path))) {
+            return asarUnpackPath(ffmpegInstaller.path);
         }
     } catch (_) {}
 

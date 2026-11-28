@@ -20,6 +20,8 @@ import { deriveQualityOptions } from "./qualityOptions.js";
 
 import { EXTRACTOR_KEYWORDS, SHORT_MEDIA_HOSTS } from "./supportedExtractors.js";
 
+const STAGING_DIR_NAME = ".turbodm-temp";
+
 const GENERIC_TLDS = new Set([
     "com", "net", "org", "co", "io", "tv", "cc", "me", "to", "is",
     "gg", "fm", "am", "us", "uk", "ca", "de", "fr", "jp", "cn", "in",
@@ -337,7 +339,7 @@ export class YtDlpDownload extends EventEmitter {
             cookieArgs: this.cookieArgs,
             userAgent: this.headers["User-Agent"] || this.headers["user-agent"] || undefined,
             referer: this.headers["Referer"] || this.headers["referer"] || undefined,
-            outputTemplate: join(outputDir, DEFAULT_OUTPUT_TEMPLATE),
+            outputTemplate: join(outputDir, STAGING_DIR_NAME, DEFAULT_OUTPUT_TEMPLATE),
             hasFfmpeg: !!(await getFfmpegPath()),
             allowPlaylist: false
         });
@@ -351,7 +353,7 @@ export class YtDlpDownload extends EventEmitter {
         this.emitState();
 
         const outputDir = dirname(this.savePath);
-        await fs.promises.mkdir(outputDir, { recursive: true }).catch(() => {});
+        await fs.promises.mkdir(join(outputDir, STAGING_DIR_NAME), { recursive: true }).catch(() => {});
 
         const args = await this._buildArgs();
 
@@ -468,13 +470,31 @@ export class YtDlpDownload extends EventEmitter {
                 this.eta = 0;
                 this.stage = "done";
                 this.completedAt = Date.now();
+                const stagingDir = join(outputDir, STAGING_DIR_NAME);
                 if (!finalFilePath || !fs.existsSync(finalFilePath)) {
-                    finalFilePath = findDownloadedFile(outputDir, this.url, this.filename, this.savePath);
+                    finalFilePath = findDownloadedFile(stagingDir, this.url, this.filename, this.savePath);
                 }
                 if (finalFilePath && fs.existsSync(finalFilePath)) {
+                    if (dirname(finalFilePath) !== outputDir) {
+                        const destPath = join(outputDir, basename(finalFilePath));
+                        let moved = false;
+                        try {
+                            fs.renameSync(finalFilePath, destPath);
+                            moved = true;
+                        } catch (_) {}
+                        if (!moved) {
+                            try {
+                                fs.copyFileSync(finalFilePath, destPath);
+                                fs.unlinkSync(finalFilePath);
+                                moved = true;
+                            } catch (_) {}
+                        }
+                        if (moved) finalFilePath = destPath;
+                    }
                     this.savePath = finalFilePath;
                     this.filename = basename(finalFilePath);
                 }
+                try { fs.rmdirSync(stagingDir); } catch (_) {}
                 if (this.segments[0]) {
                     this.segments[0].status = "done";
                     this.segments[0].downloaded = this.totalSize || this.segments[0].downloaded;
