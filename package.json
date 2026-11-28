@@ -1,6 +1,6 @@
 {
   "name": "turbodm",
-  "version": "1.1.6",
+  "version": "1.1.0",
   "description": "TurboDM - Ultra-Fast Multi-Threaded Download Manager by Rishad",
   "main": "main.js",
   "type": "module",
