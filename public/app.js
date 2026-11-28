@@ -492,6 +492,7 @@ function showToast(message, type = "info", duration = 3500, action = null) {
     if (duration > 0) {
         setTimeout(dismiss, duration);
     }
+    return toast;
 }
 
 let lastCheckedClipboardUrl = "";
@@ -2470,6 +2471,16 @@ function setupSettingsUI() {
 
 const APP_RELEASES_URL = "https://github.com/rishad0x/TurboDM/releases/latest";
 
+let updateProgressToast = null;
+let updateActionPending = false;
+
+function dismissUpdateProgressToast() {
+    if (updateProgressToast && document.contains(updateProgressToast)) {
+        updateProgressToast.querySelector(".toast-dismiss")?.click();
+    }
+    updateProgressToast = null;
+}
+
 function appUpdateStatusText(st) {
     if (st.portable) return "Portable build — updates live on the GitHub Releases page";
     if (!st.supported) return "Updates unavailable in this build";
@@ -2790,15 +2801,30 @@ function setupIPCListeners() {
             showToast(`TurboDM ${payload.version} is available`, "info", 10000, {
                 label: "Update now",
                 onClick: async () => {
+                    updateActionPending = true;
                     try {
-                        showToast("Downloading update…", "info");
                         await api.appUpdateDownload();
                     } catch (err) {
+                        updateActionPending = false;
+                        dismissUpdateProgressToast();
                         showToast(`Update download failed: ${String(err.message || err).split("\n")[0]}`, "error");
                     }
                 }
             });
+        } else if (payload.type === "progress") {
+            if (appUpdateStatusLine) {
+                appUpdateStatusLine.textContent = `Downloading update… ${payload.percent ?? 0}%`;
+            }
+            const text = `Downloading update… ${payload.percent ?? 0}%`;
+            if (updateProgressToast && document.contains(updateProgressToast)) {
+                const textEl = updateProgressToast.querySelector(".toast-text");
+                if (textEl) textEl.textContent = text;
+            } else {
+                updateProgressToast = showToast(text, "info", 0);
+            }
         } else if (payload.type === "downloaded") {
+            updateActionPending = false;
+            dismissUpdateProgressToast();
             showToast(`Update ${payload.version || ""} downloaded`, "success", 10000, {
                 label: "Restart to install",
                 onClick: async () => {
@@ -2807,6 +2833,12 @@ function setupIPCListeners() {
                     }
                 }
             });
+        } else if (payload.type === "error") {
+            if (updateActionPending) {
+                updateActionPending = false;
+                dismissUpdateProgressToast();
+                showToast(`Update failed: ${String(payload.message || "").split("\n")[0]}`, "error");
+            }
         }
     });
 }
