@@ -444,9 +444,18 @@ function setupIPC() {
             { supported: false, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, currentVersion: app.getVersion() };
     });
 
-    ipcMain.handle("app-update:check", async () => appUpdaterMod.checkForAppUpdate());
-    ipcMain.handle("app-update:download", async () => appUpdaterMod.downloadAppUpdate());
-    ipcMain.handle("app-update:install", () => appUpdaterMod.installAppUpdate());
+    ipcMain.handle("app-update:check", async () => {
+        if (!appUpdaterMod) throw new Error("Updater unavailable");
+        return appUpdaterMod.checkForAppUpdate();
+    });
+    ipcMain.handle("app-update:download", async () => {
+        if (!appUpdaterMod) throw new Error("Updater unavailable");
+        return appUpdaterMod.downloadAppUpdate();
+    });
+    ipcMain.handle("app-update:install", () => {
+        if (!appUpdaterMod) throw new Error("Updater unavailable");
+        return appUpdaterMod.installAppUpdate();
+    });
 
         ipcMain.handle("get-default-save-dir", () => {
         return getDefaultSaveDir();

@@ -24,6 +24,9 @@ function bindAutoUpdaterEvents() {
     autoUpdater.on("checking-for-update", () => {
         state.checking = true;
         state.error = null;
+        state.downloaded = false;
+        state.downloading = false;
+        state.progress = null;
         emit({ type: "checking" });
     });
     autoUpdater.on("update-available", (info) => {

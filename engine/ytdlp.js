@@ -763,10 +763,25 @@ export async function downloadAndVerifyAsset(candidate, { repo = "yt-dlp/yt-dlp"
             throw new Error(`Downloaded ${candidate.asset} failed --version verification`);
         }
 
-                if (fs.existsSync(localPath)) {
-            try { fs.unlinkSync(localPath); } catch (_) {}
+        // An AV lock or crash between unlink and rename would leave no binary
+        // at all — keep the old file as .bak and restore it if the swap fails.
+        let bakPath = null;
+        if (fs.existsSync(localPath)) {
+            bakPath = `${localPath}.bak_${Date.now()}`;
+            try { fs.renameSync(localPath, bakPath); } catch (_) { bakPath = null; }
         }
-        fs.renameSync(tempDownloadPath, localPath);
+        try {
+            fs.renameSync(tempDownloadPath, localPath);
+        } catch (err) {
+            if (bakPath) {
+                try { fs.renameSync(bakPath, localPath); } catch (_) {}
+            }
+            throw err;
+        } finally {
+            if (bakPath) {
+                try { fs.unlinkSync(bakPath); } catch (_) {}
+            }
+        }
 
         return { path: localPath, requiresPython: candidate.requiresPython, managed: true, source: "download" };
     } finally {
@@ -800,7 +815,10 @@ async function downloadCandidates(candidates, { repo, tag }, onProgress = null) 
 
 export async function ensureBinary(forceDownload = false, channel = "stable") {
     if (!forceDownload && activeBinaryConfig) {
-        return activeBinaryConfig;
+        if (fs.existsSync(activeBinaryConfig.path) || activeBinaryConfig.managed === false) {
+            return activeBinaryConfig;
+        }
+        activeBinaryConfig = null;
     }
     if (!forceDownload && ensureInFlight) {
         return ensureInFlight;
