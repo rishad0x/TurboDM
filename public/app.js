@@ -455,9 +455,11 @@ function showToast(message, type = "info", duration = 3500, action = null) {
         iconSvg = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
     }
 
-    const actionBtn = (action && typeof action.onClick === "function")
-        ? `<button class="toast-action" data-toast-action>${escapeHtml(action.label || "OK")}</button>`
-        : "";
+    const actions = (action && typeof action.onClick === "function") ? [action] : (Array.isArray(action) ? action : []);
+    const actionBtn = actions
+        .filter(a => a && typeof a.onClick === "function")
+        .map(a => `<button class="toast-action" data-toast-action="${escapeHtml(a.label || "OK")}">${escapeHtml(a.label || "OK")}</button>`)
+        .join("");
 
     toast.innerHTML = `
         <span class="toast-icon-wrap">${iconSvg}</span>
@@ -478,14 +480,14 @@ function showToast(message, type = "info", duration = 3500, action = null) {
         e.stopPropagation();
         dismiss();
     });
-    const actionEl = toast.querySelector("[data-toast-action]");
-    if (actionEl) {
+    toast.querySelectorAll("[data-toast-action]").forEach((actionEl) => {
         actionEl.addEventListener("click", (e) => {
             e.stopPropagation();
             dismiss();
-            action.onClick();
+            const chosen = actions.find(a => a.label === actionEl.dataset.toastAction);
+            chosen?.onClick();
         });
-    }
+    });
     toast.addEventListener("click", dismiss);
 
     container.appendChild(toast);
@@ -2471,15 +2473,7 @@ function setupSettingsUI() {
 
 const APP_RELEASES_URL = "https://github.com/rishad0x/TurboDM/releases/latest";
 
-let updateProgressToast = null;
-let updateActionPending = false;
-
-function dismissUpdateProgressToast() {
-    if (updateProgressToast && document.contains(updateProgressToast)) {
-        updateProgressToast.querySelector(".toast-dismiss")?.click();
-    }
-    updateProgressToast = null;
-}
+let sawDownloadActivity = false;
 
 function appUpdateStatusText(st) {
     if (st.portable) return "Portable build — updates live on the GitHub Releases page";
@@ -2798,45 +2792,30 @@ function setupIPCListeners() {
     api.onAppUpdateEvent((payload) => {
         if (!payload?.type) return;
         if (payload.type === "available") {
-            showToast(`TurboDM ${payload.version} is available`, "info", 10000, {
-                label: "Update now",
-                onClick: async () => {
-                    updateActionPending = true;
-                    try {
-                        await api.appUpdateDownload();
-                    } catch (err) {
-                        updateActionPending = false;
-                        dismissUpdateProgressToast();
-                        showToast(`Update download failed: ${String(err.message || err).split("\n")[0]}`, "error");
-                    }
-                }
-            });
+            showToast(`New update ${payload.version} found — downloading in background…`, "info", 5000);
         } else if (payload.type === "progress") {
             if (appUpdateStatusLine) {
                 appUpdateStatusLine.textContent = `Downloading update… ${payload.percent ?? 0}%`;
             }
-            const text = `Downloading update… ${payload.percent ?? 0}%`;
-            if (updateProgressToast && document.contains(updateProgressToast)) {
-                const textEl = updateProgressToast.querySelector(".toast-text");
-                if (textEl) textEl.textContent = text;
-            } else {
-                updateProgressToast = showToast(text, "info", 0);
-            }
+            sawDownloadActivity = true;
         } else if (payload.type === "downloaded") {
-            updateActionPending = false;
-            dismissUpdateProgressToast();
-            showToast(`Update ${payload.version || ""} downloaded`, "success", 10000, {
-                label: "Restart to install",
-                onClick: async () => {
-                    try { await api.appUpdateInstall(); } catch (err) {
-                        showToast(`Update install failed: ${String(err.message || err).split("\n")[0]}`, "error");
+            showToast(`New update ${payload.version || ""} downloaded`, "success", 15000, [
+                {
+                    label: "Install now",
+                    onClick: async () => {
+                        try { await api.appUpdateInstall(); } catch (err) {
+                            showToast(`Update install failed: ${String(err.message || err).split("\n")[0]}`, "error");
+                        }
                     }
+                },
+                {
+                    label: "Install on restart",
+                    onClick: () => showToast("The update installs automatically when you exit TurboDM.", "info", 6000)
                 }
-            });
+            ]);
         } else if (payload.type === "error") {
-            if (updateActionPending) {
-                updateActionPending = false;
-                dismissUpdateProgressToast();
+            if (sawDownloadActivity) {
+                sawDownloadActivity = false;
                 showToast(`Update failed: ${String(payload.message || "").split("\n")[0]}`, "error");
             }
         }

@@ -70,7 +70,7 @@ export async function initAppUpdater(onEvent) {
         const mod = await import("electron-updater");
         autoUpdater = mod.autoUpdater || mod.default?.autoUpdater;
         if (!autoUpdater) throw new Error("electron-updater export not found");
-        autoUpdater.autoDownload = false;
+        autoUpdater.autoDownload = true;
         autoUpdater.autoInstallOnAppQuit = true;
         autoUpdater.allowPrerelease = false;
         bindAutoUpdaterEvents();
