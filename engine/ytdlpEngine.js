@@ -5,6 +5,9 @@ import crypto from "crypto";
 import { join, dirname, basename } from "path";
 import {
     DEFAULT_OUTPUT_TEMPLATE,
+    PROGRESS_TEMPLATE,
+    parseProgressTemplateLine,
+    infoTotalSize,
     ensureBinary,
     getFfmpegPath,
     getJsRuntime,
@@ -15,12 +18,89 @@ import {
     classifyYtDlpError
 } from "./ytdlp.js";
 import { DownloadStatus, getFileCategory } from "./model.js";
+import { uniqueFilePath } from "./fileNaming.js";
 
 import { deriveQualityOptions } from "./qualityOptions.js";
 
 import { EXTRACTOR_KEYWORDS, SHORT_MEDIA_HOSTS } from "./supportedExtractors.js";
 
 const STAGING_DIR_NAME = ".turbodm-temp";
+
+// Accumulates progress across yt-dlp's sequential streams (video, then audio)
+// so the UI shows one growing size and a monotonic percentage instead of each
+// stream overwriting the previous one with its own (much smaller) total.
+//
+// Streams are identified by the format id yt-dlp prints on every progress line.
+// A finished stream is banked at the bytes it actually downloaded — never at a
+// live estimate, which for HLS downloads can overshoot the real size badly.
+export class StreamProgress {
+    constructor() {
+        this.doneBytes = 0;       // bytes of streams that have finished
+        this.curBytes = 0;        // current stream: downloaded bytes (high-water)
+        this.curTotal = 0;        // current stream: total, only when yt-dlp knows it exactly
+        this.curFragmented = false; // seen fragments: its live estimate is not trustworthy
+        this.curPercent = 0;      // current stream only, when no total exists
+        this.overallPercent = 0;  // what the UI shows; never goes backwards
+        this.streamKey = null;
+    }
+
+    // Banks the finished stream and starts the next one.
+    nextStream() {
+        this.doneBytes += this.curBytes || this.curTotal;
+        this.curBytes = 0;
+        this.curTotal = 0;
+        this.curFragmented = false;
+        this.curPercent = 0;
+        this.streamKey = null;
+    }
+
+    add({ formatId = null, downloadedBytes = 0, totalBytes = 0, totalEstimate = 0, fragIndex = -1, fragCount = 0, percent = -1, fileSize = 0, fileSizeApprox = 0 } = {}) {
+        if (formatId && formatId !== this.streamKey) {
+            if (this.streamKey !== null) this.nextStream();
+            this.streamKey = formatId;
+        }
+
+        if (downloadedBytes > this.curBytes) this.curBytes = downloadedBytes;
+        if (fragCount > 0) this.curFragmented = true;
+
+        // Only an exact total is reported as the size. Live estimates re-compute
+        // themselves from the remaining fragments and swing by tens of megabytes
+        // on fragmented downloads, so they are used for percent only.
+        const exact = totalBytes > 0 ? totalBytes : (fileSize > 0 ? fileSize : 0);
+        const estimate = totalEstimate > 0 ? totalEstimate : (fileSizeApprox > 0 ? fileSizeApprox : 0);
+        if (exact > 0) this.curTotal = exact;
+
+        if (this.curTotal > 0) {
+            this.curPercent = Math.min(100, (this.curBytes / this.curTotal) * 100);
+        } else if (this.curFragmented && fragCount > 0) {
+            this.curPercent = Math.min(100, ((fragIndex + 1) / fragCount) * 100);
+        } else if (estimate > 0 && !this.curFragmented) {
+            this.curPercent = Math.min(100, (this.curBytes / estimate) * 100);
+        } else if (percent >= 0) {
+            this.curPercent = Math.min(100, percent);
+        }
+
+        // Bytes only make a percentage when a total is actually known; otherwise
+        // the stream's own signal (fragments / passed-in percent) drives it.
+        const derived = this.curTotal > 0 ? (this.downloadedSize / this.totalSize) * 100 : this.curPercent;
+        // Held at 99% until yt-dlp exits: a second stream or a merge still follows.
+        if (derived > this.overallPercent) this.overallPercent = Math.min(99, derived);
+    }
+
+    // Falls back to the bytes actually downloaded while the total is unknown,
+    // so the reported size grows with the file instead of showing a made-up one.
+    get totalSize() {
+        return this.doneBytes + Math.max(this.curTotal, this.curBytes);
+    }
+
+    get downloadedSize() {
+        return this.doneBytes + this.curBytes;
+    }
+
+    get percent() {
+        return this.overallPercent;
+    }
+}
 
 const GENERIC_TLDS = new Set([
     "com", "net", "org", "co", "io", "tv", "cc", "me", "to", "is",
@@ -189,7 +269,7 @@ export async function probeWithYtDlp(url, headers = {}, cookieArgs = [], options
             extractorKey: data.extractor_key || null,
             title: cleanTitle,
             fileName: `${cleanTitle}.${ext}`,
-            totalSize: data.filesize || data.filesize_approx || 0,
+            totalSize: infoTotalSize(data),
             duration: data.duration || 0,
             thumbnail: data.thumbnail || null,
             uploader: data.uploader || data.channel || data.uploader_id || null,
@@ -316,6 +396,7 @@ export class YtDlpDownload extends EventEmitter {
         this.completedAt = null;
         this.error = null;
         this.errorKind = null;
+        this.streamProgress = new StreamProgress();
         this.segments = [{
             index: 1,
             start: 0,
@@ -404,11 +485,43 @@ export class YtDlpDownload extends EventEmitter {
                 const trimmed = line.trim();
                 if (!trimmed) continue;
 
+                const template = parseProgressTemplateLine(trimmed);
+                if (template) {
+                    this.streamProgress.add({
+                        formatId: template.formatId,
+                        downloadedBytes: template.downloadedBytes,
+                        totalBytes: template.totalBytes,
+                        totalEstimate: template.totalEstimate,
+                        fragIndex: template.fragIndex,
+                        fragCount: template.fragCount,
+                        fileSize: template.fileSize,
+                        fileSizeApprox: template.fileSizeApprox
+                    });
+                    this.progress = this.streamProgress.percent;
+                    this.totalSize = this.streamProgress.totalSize;
+                    this.downloadedSize = this.streamProgress.downloadedSize;
+                    this.speed = template.speed;
+                    this.eta = template.eta;
+                    if (this.segments[0]) {
+                        this.segments[0].downloaded = this.downloadedSize;
+                        this.segments[0].size = this.totalSize;
+                        this.segments[0].speed = this.speed;
+                        this.segments[0].status = "downloading";
+                    }
+                    throttledState();
+                    continue;
+                }
+
                 const progress = parseProgressLine(line);
                 if (progress) {
-                    this.progress = progress.percent;
-                    if (progress.totalSize) this.totalSize = progress.totalSize;
-                    this.downloadedSize = progress.downloadedSize || Math.round((progress.percent / 100) * this.totalSize);
+                    this.streamProgress.add({
+                        downloadedBytes: progress.downloadedSize,
+                        totalBytes: progress.totalSize,
+                        percent: progress.percent
+                    });
+                    this.progress = this.streamProgress.percent;
+                    this.totalSize = this.streamProgress.totalSize;
+                    this.downloadedSize = this.streamProgress.downloadedSize;
                     this.speed = progress.speed;
                     this.eta = progress.eta;
                     if (this.segments[0]) {
@@ -421,7 +534,7 @@ export class YtDlpDownload extends EventEmitter {
                     continue;
                 }
 
-                if (trimmed.includes("Destination:")) {
+                if (trimmed.startsWith("[download]") && trimmed.includes("Destination:")) {
                     const dest = trimmed.split("Destination:")[1]?.trim();
                     if (dest) {
                         this.filename = basename(dest);
@@ -476,7 +589,8 @@ export class YtDlpDownload extends EventEmitter {
                 }
                 if (finalFilePath && fs.existsSync(finalFilePath)) {
                     if (dirname(finalFilePath) !== outputDir) {
-                        const destPath = join(outputDir, basename(finalFilePath));
+                        // Never overwrite an existing file: reuse "name.ext", else "name (1).ext", ...
+                        const destPath = uniqueFilePath(outputDir, basename(finalFilePath));
                         let moved = false;
                         try {
                             fs.renameSync(finalFilePath, destPath);
@@ -493,11 +607,14 @@ export class YtDlpDownload extends EventEmitter {
                     }
                     this.savePath = finalFilePath;
                     this.filename = basename(finalFilePath);
+                    try { this.totalSize = fs.statSync(finalFilePath).size; } catch (_) {}
+                    this.downloadedSize = this.totalSize;
                 }
                 try { fs.rmdirSync(stagingDir); } catch (_) {}
                 if (this.segments[0]) {
                     this.segments[0].status = "done";
                     this.segments[0].downloaded = this.totalSize || this.segments[0].downloaded;
+                    this.segments[0].size = this.totalSize || this.segments[0].size;
                 }
                 this.emitState();
                 this.emit("completed", this.toJSON());

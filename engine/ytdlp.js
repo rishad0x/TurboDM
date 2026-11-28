@@ -238,6 +238,7 @@ export function buildDownloadArgs(url, options = {}) {
         "--no-check-certificates",
         "--newline",
         "--progress",
+        "--progress-template", `download:${PROGRESS_TEMPLATE}`,
         "--print", "after_move:filepath",
         "-N", String(clampFragments(options.concurrentFragments ?? 4)),
         "-o", outputTemplate
@@ -282,6 +283,52 @@ export function buildDownloadArgs(url, options = {}) {
     return args;
 }
 
+
+export const PROGRESS_TEMPLATE = "TDM|%(info.format_id)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.fragment_index)s|%(progress.fragment_count)s|%(progress.speed)s|%(progress.eta)s|%(info.filesize)s|%(info.filesize_approx)s";
+
+// Parses one --progress-template line:
+// TDM|<format_id>|<downloaded>|<total_bytes>|<total_estimate>|<frag_index>|<frag_count>|<speed>|<eta>|<filesize>|<filesize_approx>
+// Numbers may be "NA" when unknown. Returns null for non-template lines.
+// The format id identifies which stream the line belongs to: a merged download
+// reports the video stream first and then the audio stream as a separate one.
+export function parseProgressTemplateLine(line) {
+    if (!line || typeof line !== "string" || !line.startsWith("TDM|")) return null;
+    const parts = line.slice(4).split("|");
+    if (parts.length < 10) return null;
+    const num = (v) => {
+        const n = parseFloat(v);
+        return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+    const id = String(parts[0] || "").trim();
+    return {
+        formatId: id && id !== "NA" ? id : null,
+        downloadedBytes: num(parts[1]),
+        totalBytes: num(parts[2]),
+        totalEstimate: num(parts[3]),
+        fragIndex: num(parts[4]),
+        fragCount: num(parts[5]),
+        speed: num(parts[6]),
+        eta: num(parts[7]),
+        fileSize: num(parts[8]),
+        fileSizeApprox: num(parts[9])
+    };
+}
+
+// Total size of a probed video. For a merged selection (video + audio)
+// yt-dlp's top-level filesize/filesize_approx describe only the LAST requested
+// format — usually the small audio stream — so reading them alone reports ~3 MB
+// for a 40 MB video. Sum the requested formats instead, and answer 0 (unknown)
+// when any of them has no size at all rather than understating the file.
+export function infoTotalSize(data) {
+    if (!data || typeof data !== "object") return 0;
+    const requested = Array.isArray(data.requested_formats) ? data.requested_formats.filter(Boolean) : [];
+    if (requested.length > 1) {
+        const sizes = requested.map(f => f.filesize || f.filesize_approx || 0);
+        return sizes.every(s => s > 0) ? sizes.reduce((a, b) => a + b, 0) : 0;
+    }
+    const single = requested[0] || data;
+    return single.filesize || single.filesize_approx || data.filesize || data.filesize_approx || 0;
+}
 
 export function parseProgressLine(line) {
     if (!line || typeof line !== "string") return null;

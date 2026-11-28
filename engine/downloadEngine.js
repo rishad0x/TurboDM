@@ -8,6 +8,7 @@ import { isYtDlpUrl, isHlsUrl, probeWithYtDlp, YtDlpDownload, findDownloadedFile
 import { decideRoute } from "./smartRoute.js";
 import { DEFAULT_OUTPUT_TEMPLATE } from "./ytdlp.js";
 import { sanitizeFilename } from "./taskValidation.js";
+import { uniqueFilePath } from "./fileNaming.js";
 
 const MIN_SEGMENT_SIZE = 1 * 1024 * 1024;
 
@@ -585,14 +586,16 @@ export class DownloadEngine extends EventEmitter {
             }
         }
         await fs.promises.mkdir(finalDir, { recursive: true }).catch(() => {});
-        const savePath = join(finalDir, resolvedName);
+        // Never overwrite an existing file: reuse "name.ext", else "name (1).ext", ...
+        const savePath = uniqueFilePath(finalDir, resolvedName, this._reservedPaths());
+        const savedName = basename(savePath);
 
         const numSegments = calcSegmentCount(info.totalSize, info.supportsRange, connections);
         const segments = createSegments(info.totalSize, numSegments);
 
         const dl = new ManagedDownload({
             url: info.finalUrl || url,
-            filename: resolvedName,
+            filename: savedName,
             savePath,
             totalSize: info.totalSize || null,
             status: DownloadStatus.Queued,
@@ -756,6 +759,16 @@ export class DownloadEngine extends EventEmitter {
             }
             this.persist();
         }, 5000);
+    }
+
+    // Paths already claimed by tasks in this session, including queued ones whose
+    // file does not exist yet, so a new task cannot take the same name.
+    _reservedPaths() {
+        const paths = [];
+        for (const dl of this.downloads.values()) {
+            if (dl.savePath) paths.push(dl.savePath);
+        }
+        return paths;
     }
 
     getAllTasks() {

@@ -10,6 +10,9 @@ import {
     buildProbeArgs,
     buildDownloadArgs,
     parseProgressLine,
+    parseProgressTemplateLine,
+    PROGRESS_TEMPLATE,
+    infoTotalSize,
     formatDuration,
     getBinaryCandidates,
     parseSumsForAsset,
@@ -435,5 +438,169 @@ describe("findDownloadedFile", () => {
         } finally {
             fs.rmSync(tmpDir, { recursive: true, force: true });
         }
+    });
+});
+
+describe("parseProgressTemplateLine", () => {
+    test("parses TDM template lines with format id and sizes", () => {
+        const r = parseProgressTemplateLine("TDM|616|12345678|40000000|41000000|11|46|2621440|42|40000000|41000000");
+        expect(r.formatId).toBe("616");
+        expect(r.downloadedBytes).toBe(12345678);
+        expect(r.totalBytes).toBe(40000000);
+        expect(r.totalEstimate).toBe(41000000);
+        expect(r.fragIndex).toBe(11);
+        expect(r.fragCount).toBe(46);
+        expect(r.speed).toBe(2621440);
+        expect(r.eta).toBe(42);
+        expect(r.fileSize).toBe(40000000);
+        expect(r.fileSizeApprox).toBe(41000000);
+    });
+
+    test("unknown values (NA) become zero or null", () => {
+        const r = parseProgressTemplateLine("TDM|NA|NA|NA|NA|NA|NA|NA|NA|NA|NA");
+        expect(r.formatId).toBeNull();
+        expect(r.downloadedBytes).toBe(0);
+        expect(r.totalBytes).toBe(0);
+        expect(r.totalEstimate).toBe(0);
+        expect(r.fragCount).toBe(0);
+        expect(r.fileSize).toBe(0);
+    });
+
+    test("non-template lines return null", () => {
+        expect(parseProgressTemplateLine("[download]  50.0% of ~ 40MiB")).toBeNull();
+        expect(parseProgressTemplateLine("[download] Destination: x.mp4")).toBeNull();
+        expect(parseProgressTemplateLine("TDM|1|2|3|4")).toBeNull();
+        expect(parseProgressTemplateLine("")).toBeNull();
+    });
+
+    test("PROGRESS_TEMPLATE round-trips through the parser", () => {
+        const filled = PROGRESS_TEMPLATE
+            .replace("%(info.format_id)s", "251")
+            .replace("%(progress.downloaded_bytes)s", "1024")
+            .replace("%(progress.total_bytes)s", "4096")
+            .replace("%(progress.total_bytes_estimate)s", "5000")
+            .replace("%(progress.fragment_index)s", "11")
+            .replace("%(progress.fragment_count)s", "46")
+            .replace("%(progress.speed)s", "128")
+            .replace("%(progress.eta)s", "24")
+            .replace("%(info.filesize)s", "4096")
+            .replace("%(info.filesize_approx)s", "5000");
+        const r = parseProgressTemplateLine(filled);
+        expect(r.formatId).toBe("251");
+        expect(r.downloadedBytes).toBe(1024);
+        expect(r.totalBytes).toBe(4096);
+        expect(r.totalEstimate).toBe(5000);
+        expect(r.fragIndex).toBe(11);
+        expect(r.fragCount).toBe(46);
+        expect(r.speed).toBe(128);
+        expect(r.eta).toBe(24);
+        expect(r.fileSize).toBe(4096);
+        expect(r.fileSizeApprox).toBe(5000);
+    });
+});
+
+describe("infoTotalSize", () => {
+    test("sums the requested formats of a merged selection", () => {
+        expect(infoTotalSize({
+            format_id: "616+251",
+            filesize_approx: 3267250,
+            requested_formats: [
+                { format_id: "616", filesize_approx: 40000000 },
+                { format_id: "251", filesize: 3267250 }
+            ]
+        })).toBe(43267250);
+    });
+
+    test("reports unknown instead of just the audio size when a stream has no size", () => {
+        expect(infoTotalSize({
+            format_id: "616+251",
+            filesize_approx: 3267250,
+            requested_formats: [{ format_id: "616" }, { format_id: "251", filesize: 3267250 }]
+        })).toBe(0);
+    });
+
+    test("a single format uses its own size", () => {
+        expect(infoTotalSize({ filesize: 1234 })).toBe(1234);
+        expect(infoTotalSize({ requested_formats: [{ format_id: "251", filesize: 3267250 }] })).toBe(3267250);
+        expect(infoTotalSize(null)).toBe(0);
+    });
+});
+
+describe("StreamProgress", () => {
+    const MB = 1024 * 1024;
+    const { StreamProgress } = require("../engine/ytdlpEngine.js");
+
+    test("single stream tracks size and percent", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "137", downloadedBytes: 20 * MB, totalBytes: 40 * MB });
+        expect(sp.totalSize).toBe(40 * MB);
+        expect(sp.downloadedSize).toBe(20 * MB);
+        expect(sp.percent).toBeCloseTo(50, 1);
+    });
+
+    test("the audio stream adds to the video total instead of replacing it", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "616", downloadedBytes: 20 * MB, fragIndex: 10, fragCount: 35 });
+        expect(sp.totalSize).toBe(20 * MB);
+
+        sp.add({ formatId: "616", downloadedBytes: 40 * MB, totalBytes: 40 * MB, fragIndex: 34, fragCount: 35 });
+        expect(sp.totalSize).toBe(40 * MB);
+        sp.add({ formatId: "251", downloadedBytes: 1.5 * MB, totalBytes: 3 * MB });
+        expect(sp.totalSize).toBe(43 * MB);
+        expect(sp.downloadedSize).toBe(41.5 * MB);
+        expect(sp.percent).toBeGreaterThan(90);
+        expect(sp.percent).toBeLessThanOrEqual(99);
+
+        sp.add({ formatId: "251", downloadedBytes: 3 * MB, totalBytes: 3 * MB });
+        expect(sp.downloadedSize).toBe(43 * MB);
+        expect(sp.totalSize).toBe(43 * MB);
+        expect(sp.percent).toBe(99);
+    });
+
+    test("a fragment estimate is never reported as the file size", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "616", downloadedBytes: 6 * MB, totalEstimate: 58 * MB, fragIndex: 5, fragCount: 35 });
+        expect(sp.totalSize).toBe(6 * MB);
+        expect(sp.downloadedSize).toBe(6 * MB);
+        expect(sp.percent).toBeCloseTo((6 / 35) * 100, 1);
+    });
+
+    test("a finished stream is banked at its real bytes, not a live estimate", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "616", downloadedBytes: 10 * MB, totalEstimate: 58 * MB });
+        sp.add({ formatId: "616", downloadedBytes: 39 * MB });
+        sp.add({ formatId: "251", downloadedBytes: 1 * MB, totalBytes: 3 * MB });
+        expect(sp.totalSize).toBe(42 * MB);
+        expect(sp.downloadedSize).toBe(40 * MB);
+    });
+
+    test("without a known total the size follows the bytes downloaded", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "616", downloadedBytes: 2 * MB, fragIndex: 0, fragCount: 35 });
+        expect(sp.totalSize).toBe(2 * MB);
+        expect(sp.downloadedSize).toBe(2 * MB);
+        sp.add({ formatId: "616", downloadedBytes: 8 * MB, fragIndex: 6, fragCount: 35 });
+        expect(sp.totalSize).toBe(8 * MB);
+        expect(sp.percent).toBeCloseTo((7 / 35) * 100, 1);
+    });
+
+    test("fragment index/count gives percent when no total exists", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "616", downloadedBytes: 1024, fragIndex: 11, fragCount: 46 });
+        expect(sp.percent).toBeCloseTo((12 / 46) * 100, 1);
+    });
+
+    test("percent never goes backwards when an estimate drops", () => {
+        const sp = new StreamProgress();
+        sp.add({ formatId: "616", downloadedBytes: 30 * MB, totalEstimate: 60 * MB });
+        const first = sp.percent;
+        sp.add({ formatId: "616", downloadedBytes: 31 * MB, totalEstimate: 38 * MB });
+        expect(sp.percent).toBeGreaterThanOrEqual(first);
+    });
+
+    test("explicit percent is the last fallback", () => {
+        const sp = new StreamProgress();
+        sp.add({ percent: 37 });
+        expect(sp.percent).toBe(37);
     });
 });
