@@ -11,7 +11,8 @@
     "start": "electron .",
     "dev": "electron .",
     "pack": "electron-builder --dir",
-    "predist": "bun scripts/brand-exe.js",
+    "prepack": "bun scripts/fetch-ytdlp.js",
+    "predist": "bun scripts/fetch-ytdlp.js && bun scripts/brand-exe.js",
     "dist": "electron-builder",
     "test": "bun test",
     "postinstall": "bun scripts/postinstall.js"
@@ -32,6 +33,15 @@
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "yt-dlp.exe"
+        ]
+      }
     ],
     "win": {
       "target": [
