@@ -6,18 +6,18 @@ Download manager for Windows. Direct files download over many parallel connectio
 
 ## Install
 
-Both builds work on Windows 10 and 11 (64-bit). No runtime dependencies — everything the app needs downloads itself on first use.
+Both builds work on Windows 10 and 11 (64-bit). No runtime dependencies — the installer ships the yt-dlp engine and FFmpeg inside, so nothing is downloaded on first use.
 
 ### Installer
 
-1. Download `TurboDM-Setup-1.0.0.exe` from the [Releases](../../releases) page.
+1. Download the latest `TurboDM-Setup-x.y.z.exe` from the [Releases](../../releases) page.
 2. Windows SmartScreen will say "unknown publisher" — click **More info → Run anyway**. The app is open source but not code-signed.
 3. Follow the wizard. It installs per-user (no admin), creates Start menu and desktop shortcuts, and launches when done.
 4. Uninstalling from Windows Settings leaves your download history and cookie profiles in `%APPDATA%\turbodm` — delete that folder too if you want everything gone.
 
 ### Portable
 
-1. Download `TurboDM 1.0.0.exe`.
+1. Download the portable `TurboDM x.y.z.exe`.
 2. Put it anywhere and run it. Nothing is installed.
 3. Same SmartScreen step as above. First launch takes a second longer because the exe unpacks itself.
 
@@ -89,7 +89,7 @@ Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails
 |---|---|
 | `Ctrl+N` | New download |
 | `Ctrl+,` | Settings |
-| `F1` | Help |
+| `F1` or `?` | Help |
 | `↑` / `↓` | Move through the list |
 | `Space` | Pause / resume the selected download |
 | `Enter` | Open the finished file |
@@ -111,7 +111,7 @@ Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails
 
 ## Building from source
 
-Requires [Bun](https://bun.sh) v1.1+ (development only — the built app doesn't need it).
+Requires [Bun](https://bun.sh) v1.2+ (development only — the built app doesn't need it, and `bun run dist` needs network access to fetch the yt-dlp engine).
 
 ```bash
 bun install
