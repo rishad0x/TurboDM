@@ -39,6 +39,7 @@
     --primary-hover: #0284c7;
     --accent-blue: #38bdf8;
     --accent-blue-hover: #0284c7;
+    --accent-cyan: #38bdf8;
 
 
     --color-success: #10b981;
@@ -113,6 +114,7 @@
     --primary-hover: #0369a1;
     --accent-blue: #0284c7;
     --accent-blue-hover: #0369a1;
+    --accent-cyan: #0284c7;
 
     --text-primary: #0f172a;
     --text-secondary: #475569;
@@ -2047,6 +2049,8 @@ body.has-active-downloads .speed-pulse-dot {
     max-width: 420px;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    row-gap: 8px;
     gap: 10px;
     padding: 10px 14px;
     background: var(--bg-glass-elevated);
@@ -2061,6 +2065,33 @@ body.has-active-downloads .speed-pulse-dot {
     animation: toastSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     cursor: pointer;
     transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast-item.toast-update {
+    position: relative;
+    max-width: 500px;
+    cursor: default;
+    align-items: flex-start;
+}
+
+.toast-item.toast-update .toast-dismiss {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+}
+
+.toast-item.toast-update .toast-text {
+    flex-basis: 100%;
+    white-space: pre-line;
+    font-weight: 600;
+}
+
+.toast-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    margin-left: 32px;
 }
 
 .toast-item.toast-leaving {

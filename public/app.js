@@ -457,10 +457,13 @@ function showToast(message, type = "info", duration = 3500, action = null) {
     }
 
     const actions = (action && typeof action.onClick === "function") ? [action] : (Array.isArray(action) ? action : []);
-    const actionBtn = actions
-        .filter(a => a && typeof a.onClick === "function")
+    const validActions = actions.filter(a => a && typeof a.onClick === "function");
+    const actionButtons = validActions
         .map(a => `<button class="toast-action" data-toast-action="${escapeHtml(a.label || "OK")}">${escapeHtml(a.label || "OK")}</button>`)
         .join("");
+    const actionBtn = validActions.length > 1
+        ? `<div class="toast-actions">${actionButtons}</div>`
+        : actionButtons;
 
     toast.innerHTML = `
         <span class="toast-icon-wrap">${iconSvg}</span>
@@ -2794,7 +2797,7 @@ function setupIPCListeners() {
         if (payload.type === "available") {
             showToast(`Update ${payload.version} added to your download list`, "info", 6000);
         } else if (payload.type === "downloaded") {
-            showToast(`New update ${payload.version} is downloaded at ${payload.filePath}`, "success", 0, [
+            showToast(`New update ${payload.version} downloaded — saved at:\n${payload.filePath}`, "update", 0, [
                 {
                     label: "Install now",
                     onClick: async () => {
