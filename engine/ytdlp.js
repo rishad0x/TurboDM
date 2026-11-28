@@ -24,12 +24,12 @@ const VERSION_RE = /^\d{4}\.\d{2}\.\d{2}/;
 
 
 export const MERGE_FORMATS = ["mp4", "mkv", "webm"];
-export const AUDIO_FORMATS = ["best", "aac", "alac", "flac", "m4a", "mp3", "opus", "vorbis", "wav"];
+const AUDIO_FORMATS = ["best", "aac", "alac", "flac", "m4a", "mp3", "opus", "vorbis", "wav"];
 export const SUPPORTED_BROWSERS = ["brave", "chrome", "chromium", "edge", "firefox", "opera", "safari", "vivaldi", "whale"];
 export const UPDATE_CHANNELS = ["stable", "nightly", "master"];
-export const FORMAT_ID_RE = /^[\w.+-]+$/;
+const FORMAT_ID_RE = /^[\w.+-]+$/;
 export const RATE_LIMIT_RE = /^\d+(\.\d+)?[KMGT]?$/i;
-export const MAX_FILESIZE_RE = /^\d+(\.\d+)?[KMGT]?i?B?$/i;
+const MAX_FILESIZE_RE = /^\d+(\.\d+)?[KMGT]?i?B?$/i;
 export const DEFAULT_OUTPUT_TEMPLATE = "%(title).180B [%(id)s].%(ext)s";
 
 
@@ -349,16 +349,7 @@ export function formatDuration(seconds) {
 
 
 
-export const BIN_DIR = process.env.TURBODM_BIN_DIR || path.join(__dirname, "..", "bin");
-export const TEMP_DIR = path.join(os.tmpdir(), "turbodm-ytdlp");
-
-export function ensureTempDir() {
-    if (!fs.existsSync(TEMP_DIR)) {
-        fs.mkdirSync(TEMP_DIR, { recursive: true });
-    }
-    return TEMP_DIR;
-}
-
+const BIN_DIR = process.env.TURBODM_BIN_DIR || path.join(__dirname, "..", "bin");
 
 export function getBinDirCandidates() {
     const dirs = [];
@@ -371,7 +362,7 @@ export function getBinDirCandidates() {
 }
 
 
-export function resolveWritableBinDir() {
+function resolveWritableBinDir() {
     for (const dir of getBinDirCandidates()) {
         try {
             fs.mkdirSync(dir, { recursive: true });
@@ -392,12 +383,8 @@ async function cachedDiscovery(key, fn) {
     return result;
 }
 
-function clearDiscoveryCache() {
-    _discoveryCache.clear();
-}
 
-
-export function checkSystemPath(command) {
+function checkSystemPath(command) {
     return new Promise((resolve) => {
         const cmd = process.platform === "win32" ? "where" : "which";
         execFile(cmd, [command], { windowsHide: true }, (error, stdout) => {
@@ -454,8 +441,7 @@ async function discoverFfmpegPath() {
             const installerScript = path.join(pkgDir, "install.js");
             if (fs.existsSync(installerScript)) {
                 try {
-                    const runtime = typeof Bun !== "undefined" ? "bun" : "node";
-                    spawnSyncSafe(runtime, [installerScript]);
+                    spawnSyncSafe("node", [installerScript]);
                     if (fs.existsSync(ffmpegStatic)) return ffmpegStatic;
                 } catch (_) {}
             }
@@ -612,7 +598,7 @@ export function parseTagFromLocation(location) {
     return m ? decodeURIComponent(m[1]) : null;
 }
 
-export async function fetchLatestTag(channel = "stable") {
+async function fetchLatestTag(channel = "stable") {
     const repo = repoForChannel(channel);
     try {
         const res = await fetch(`https://github.com/${repo}/releases/latest`, {
@@ -628,7 +614,7 @@ export async function fetchLatestTag(channel = "stable") {
 }
 
 
-export async function verifyBinary(binaryPath, requiresPython) {
+async function verifyBinary(binaryPath, requiresPython) {
     const runCheck = (execCmd, execArgs) => new Promise((resolve) => {
         try {
             const proc = spawn(execCmd, execArgs, { windowsHide: true, timeout: VERIFY_TIMEOUT_MS });
@@ -659,16 +645,6 @@ export function parseSumsForAsset(sumsText, assetName) {
         if (m && m[2].trim() === assetName) return m[1].toLowerCase();
     }
     return null;
-}
-
-function sha256File(filePath) {
-    return new Promise((resolve, reject) => {
-        const hash = crypto.createHash("sha256");
-        const stream = fs.createReadStream(filePath);
-        stream.on("data", (c) => hash.update(c));
-        stream.on("error", reject);
-        stream.on("end", () => resolve(hash.digest("hex")));
-    });
 }
 
 
@@ -723,7 +699,7 @@ function cleanStaleTempFiles(binDir) {
 }
 
 
-export async function downloadAndVerifyAsset(candidate, { repo = "yt-dlp/yt-dlp", tag = null } = {}, onProgress = null) {
+async function downloadAndVerifyAsset(candidate, { repo = "yt-dlp/yt-dlp", tag = null } = {}, onProgress = null) {
     const binDir = resolveWritableBinDir();
     const localPath = path.join(binDir, candidate.filename);
     const tempDownloadPath = `${localPath}.tmp_${Date.now()}`;
@@ -870,7 +846,7 @@ async function _ensureBinary(forceDownload, channel) {
 }
 
 
-export async function getVersion() {
+async function getVersion() {
     try {
         const { stdout } = await exec(["--version"], { timeout: 30000 });
         return stdout.trim() || null;
@@ -937,7 +913,7 @@ export async function getBinaryInfo() {
 
 
 
-export async function exec(args = [], options = {}) {
+async function exec(args = [], options = {}) {
     const binaryConfig = await ensureBinary();
     const [ffmpegPath, jsRuntime] = await Promise.all([getFfmpegPath(), getJsRuntime()]);
 
@@ -1027,102 +1003,6 @@ export async function exec(args = [], options = {}) {
 
 
 
-export async function getInfo(url, options = {}) {
-    const args = buildProbeArgs(url, options);
-    let res;
-    try {
-        res = await exec(args, { timeout: options.timeout || 120000 });
-    } catch (err) {
-        if (err.kind) throw err;
-        const friendly = classifyYtDlpError(err.message);
-        if (friendly) {
-            err.kind = friendly.kind;
-            err.message = `${friendly.message}\n${err.message}`;
-        }
-        throw err;
-    }
-
-    const rawData = JSON.parse(res.stdout.trim().split(/\r?\n/)[0]);
-
-    const formats = (rawData.formats || []).map(f => ({
-        formatId: f.format_id,
-        formatNote: f.format_note,
-        ext: f.ext,
-        resolution: f.resolution || (f.width && f.height ? `${f.width}x${f.height}` : null),
-        width: f.width,
-        height: f.height,
-        fps: f.fps,
-        vcodec: f.vcodec,
-        acodec: f.acodec,
-        filesize: f.filesize || f.filesize_approx,
-        filesizeFormatted: f.filesize ? `${(f.filesize / (1024 * 1024)).toFixed(2)} MB` : null,
-        hasVideo: f.vcodec && f.vcodec !== "none",
-        hasAudio: f.acodec && f.acodec !== "none",
-        tbr: f.tbr
-    }));
-
-    const bestAudio = formats.filter(f => f.hasAudio && !f.hasVideo).sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0] ||
-        formats.filter(f => f.hasAudio).sort((a, b) => (b.tbr || 0) - (a.tbr || 0))[0];
-    const bestVideoWithAudio = formats.filter(f => f.hasVideo && f.hasAudio).sort((a, b) => (b.height || 0) - (a.height || 0))[0] ||
-        formats.filter(f => f.hasVideo).sort((a, b) => (b.height || 0) - (a.height || 0))[0];
-
-    return {
-        id: rawData.id,
-        title: rawData.title,
-        description: rawData.description,
-        uploader: rawData.uploader || rawData.channel || rawData.uploader_id,
-        uploaderUrl: rawData.uploader_url || rawData.channel_url,
-        channel: rawData.channel,
-        duration: rawData.duration,
-        durationFormatted: formatDuration(rawData.duration),
-        viewCount: rawData.view_count,
-        likeCount: rawData.like_count,
-        thumbnail: rawData.thumbnail,
-        thumbnails: rawData.thumbnails || [],
-        webpageUrl: rawData.webpage_url || url,
-        extractor: rawData.extractor,
-        extractorKey: rawData.extractor_key,
-        uploadDate: rawData.upload_date,
-        isLive: !!rawData.is_live,
-        isPlaylist: rawData._type === "playlist",
-        tags: rawData.tags || [],
-        categories: rawData.categories || [],
-        bestAudioFormatId: bestAudio?.formatId || null,
-        bestVideoFormatId: bestVideoWithAudio?.formatId || null,
-        formats,
-        raw: rawData
-    };
-}
-
-
-export async function dumpJson(url, options = {}) {
-    const args = [
-        options.flatPlaylist ? "--dump-single-json" : "--dump-json",
-        "--no-warnings",
-        "--no-check-certificates"
-    ];
-    if (options.flatPlaylist) args.push("--flat-playlist");
-    if (!options.allowPlaylist) args.push("--no-playlist");
-
-    args.push(...buildCookieArgs(options));
-    if (Array.isArray(options.cookieArgs)) args.push(...options.cookieArgs);
-    if (options.proxy) {
-        if (!isValidProxy(options.proxy)) throw new Error(`Invalid proxy URL: "${options.proxy}"`);
-        args.push("--proxy", options.proxy.trim());
-    }
-    if (options.userAgent) args.push("--user-agent", String(options.userAgent));
-    if (Array.isArray(options.extraArgs)) args.push(...options.extraArgs);
-    args.push("--", url);
-
-    const { stdout } = await exec(args, { timeout: options.timeout || 120000 });
-    const lines = stdout.trim().split(/\r?\n/).filter(Boolean);
-    if (lines.length === 1) return JSON.parse(lines[0]);
-    return lines.map(line => {
-        try { return JSON.parse(line); } catch (_) { return line; }
-    });
-}
-
-
 export async function search(query, limit = 5, options = {}) {
     const searchPrefix = options.searchPrefix || `ytsearch${limit}:`;
     const args = [
@@ -1155,71 +1035,3 @@ export async function search(query, limit = 5, options = {}) {
     }));
 }
 
-
-export async function getStreamUrl(url, options = {}) {
-    const args = [
-        "-g",
-        "--no-warnings",
-        "--no-check-certificates",
-        "--no-playlist"
-    ];
-    if (options.format) {
-        args.push("-f", String(options.format));
-    } else if (options.audioOnly) {
-        args.push("-f", "bestaudio/best");
-    } else if (options.quality) {
-        const height = parseInt(options.quality, 10);
-        if (!isNaN(height)) args.push("-f", `bestvideo[height<=${height}]+bestaudio/best[height<=${height}]/best`);
-    }
-    args.push(...buildCookieArgs(options));
-    if (Array.isArray(options.cookieArgs)) args.push(...options.cookieArgs);
-    if (options.proxy) {
-        if (!isValidProxy(options.proxy)) throw new Error(`Invalid proxy URL: "${options.proxy}"`);
-        args.push("--proxy", options.proxy.trim());
-    }
-    args.push("--", url);
-
-    const { stdout } = await exec(args, { timeout: options.timeout || 120000 });
-    const urls = stdout.trim().split(/\r?\n/).filter(Boolean);
-    return { url: urls[0] || null, audioUrl: urls[1] || urls[0] || null, allUrls: urls };
-}
-
-
-export async function download(url, options = {}) {
-    const outputDir = options.outputDir || ensureTempDir();
-    fs.mkdirSync(outputDir, { recursive: true });
-
-    const hasFfmpeg = !!(await getFfmpegPath());
-    const args = buildDownloadArgs(url, { ...options, outputDir, hasFfmpeg });
-
-    const { stdout } = await exec(args, {
-        ...options,
-        onStdout: (data) => {
-            for (const line of data.split(/[\r\n]+/)) {
-                const progress = parseProgressLine(line);
-                if (progress) options.onProgress?.(progress);
-            }
-        }
-    });
-
-        const lines = stdout.trim().split(/\r?\n/).map(l => l.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
-    let downloadedFilePath = null;
-    for (let i = lines.length - 1; i >= 0; i--) {
-        if (fs.existsSync(lines[i]) && fs.statSync(lines[i]).isFile() && !lines[i].endsWith(".part") && !lines[i].endsWith(".ytdl")) {
-            downloadedFilePath = lines[i];
-            break;
-        }
-    }
-    if (!downloadedFilePath) {
-        throw new Error("Download finished but the output file could not be located.");
-    }
-
-    const stats = fs.statSync(downloadedFilePath);
-    return {
-        filePath: downloadedFilePath,
-        fileName: path.basename(downloadedFilePath),
-        sizeBytes: stats.size,
-        sizeFormatted: `${(stats.size / (1024 * 1024)).toFixed(2)} MB`,
-        extension: path.extname(downloadedFilePath).replace(".", "")
-    };
-}

@@ -2343,7 +2343,6 @@ async function fillDefaultCookieSelect(selectedId) {
 
 function setupSettingsUI() {
     if (!api) return;
-    toolCookiesBtn.addEventListener("click", openCookieModal);
     toolSettingsBtn.addEventListener("click", openSettingsModal);
     engineBannerRetry.addEventListener("click", checkEngineStatus);
 
@@ -2588,22 +2587,11 @@ async function populateSmartCookieSelect() {
 }
 
 function formatOptionsFromPicker(fmtVal, ytInfo) {
-    const opts = {};
     const derived = (ytInfo?.qualityOptions || []).find(o => o.value === fmtVal);
     if (derived) {
         return { ...derived.taskOptions };
     }
-    if (fmtVal === "audio") {
-        opts.audioOnly = true;
-    } else if (fmtVal && fmtVal.startsWith("id:")) {
-        const fmtId = fmtVal.slice(3);
-        const fmt = (ytInfo?.formats || []).find(f => f.formatId === fmtId);
-        opts.formatId = fmtId;
-        opts.formatNeedsAudio = !!(fmt && fmt.hasVideo && !fmt.hasAudio);
-    } else {
-        opts.quality = settingsCache?.defaultQuality ?? "best";
-    }
-    return opts;
+    return { quality: settingsCache?.defaultQuality ?? "best" };
 }
 
 async function createTaskDirect(url, cookieProfileId, fmtOptions = null, { fileName = null, saveDir = null, source = "quick" } = {}) {

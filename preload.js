@@ -6,7 +6,6 @@ const api = {
     routeUrl: (url) => ipcRenderer.invoke("route-url", url),
 
     createTask: (data) => ipcRenderer.invoke("create-task", data),
-    startTask: (id) => ipcRenderer.invoke("start-task", id),
     pauseTask: (id) => ipcRenderer.invoke("pause-task", id),
     resumeTask: (id) => ipcRenderer.invoke("resume-task", id),
     deleteTask: (id, deleteFile) => ipcRenderer.invoke("delete-task", { id, deleteFile }),
@@ -17,9 +16,7 @@ const api = {
     cookiesCreateBrowser: (name, browserSpec) => ipcRenderer.invoke("cookies:create-browser", { name, browserSpec }),
     cookiesImportFile: (name) => ipcRenderer.invoke("cookies:import-file", { name }),
     cookiesDelete: (id) => ipcRenderer.invoke("cookies:delete", { id }),
-    cookiesRename: (id, name) => ipcRenderer.invoke("cookies:rename", { id, name }),
     cookiesSetDefault: (id) => ipcRenderer.invoke("cookies:set-default", { id }),
-    cookiesRead: (id) => ipcRenderer.invoke("cookies:read", { id }),
 
     settingsGet: () => ipcRenderer.invoke("settings:get"),
     settingsSet: (patch) => ipcRenderer.invoke("settings:set", patch),

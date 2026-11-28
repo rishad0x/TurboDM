@@ -290,15 +290,6 @@ function setupIPC() {
         return task.toJSON ? task.toJSON() : task;
     });
 
-    ipcMain.handle("start-task", async (_event, id) => {
-        try {
-            return await taskManager.startTask(id);
-        } catch (err) {
-            console.error("Error starting task:", err);
-            return null;
-        }
-    });
-
     ipcMain.handle("pause-task", async (_event, id) => {
         try {
             return await taskManager.pauseTask(id);
@@ -383,25 +374,9 @@ function setupIPC() {
         }
     });
 
-    ipcMain.handle("cookies:rename", async (_event, { id, name }) => {
-        try {
-            return { ok: true, profile: await cookieManager.renameProfile(id, name) };
-        } catch (err) {
-            return { ok: false, error: err.message };
-        }
-    });
-
     ipcMain.handle("cookies:set-default", async (_event, { id }) => {
         try {
             return { ok: true, ...(await cookieManager.setDefaultProfile(id ?? null)) };
-        } catch (err) {
-            return { ok: false, error: err.message };
-        }
-    });
-
-    ipcMain.handle("cookies:read", async (_event, { id }) => {
-        try {
-            return { ok: true, content: await cookieManager.readProfileContent(id) };
         } catch (err) {
             return { ok: false, error: err.message };
         }

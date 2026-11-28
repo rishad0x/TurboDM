@@ -60,25 +60,6 @@ export function validateNetscapeCookies(text) {
 }
 
 
-export function mapBrowserCookieError(text) {
-    if (!text || typeof text !== "string") return null;
-    const t = text.toLowerCase();
-
-    if (t.includes("locked") || t.includes("in use by another process")) {
-        return "The browser's cookie database is locked. Fully close that browser (check the system tray) and retry, or use an imported cookies.txt profile instead.";
-    }
-    if (t.includes("app-bound") || t.includes("failed to decrypt") || t.includes("could not decrypt")) {
-        return "This browser encrypts its cookies so external apps can't read them (newer Chrome/Edge). Import a cookies.txt profile in the Cookie Manager instead — export it with a browser extension like 'Get cookies.txt' while logged in.";
-    }
-    if (t.includes("extracted 0 cookies") || t.includes("no cookies") || t.includes("could not find")) {
-        return "No cookies could be read from that browser/profile. Make sure you are logged in to the site in that browser, the profile name is right, and the browser is fully closed. Or import a cookies.txt profile.";
-    }
-    if (t.includes("keyring") || t.includes("decrypt")) {
-        return "The browser's cookie keyring could not be opened on this system. Try an imported cookies.txt profile instead.";
-    }
-    return null;
-}
-
 function assertSafeName(name) {
     const trimmed = String(name ?? "").trim();
     if (!trimmed) throw new Error("Profile name is required.");

@@ -101,27 +101,3 @@ export class SpeedTracker {
         this.lastTotalBytes = 0;
     }
 }
-
-export function formatBytes(bytes) {
-    if (bytes === 0 || !bytes) return "0 B";
-    const k = 1024;
-    const sizes = ["B", "KB", "MB", "GB", "TB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-}
-
-export function formatSpeed(bytesPerSec) {
-    return `${formatBytes(bytesPerSec)}/s`;
-}
-
-export function formatDuration(seconds) {
-    if (!seconds || seconds <= 0 || !isFinite(seconds)) return "--:--";
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
-
-    if (hrs > 0) {
-        return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-    }
-    return `${mins}:${String(secs).padStart(2, "0")}`;
-}

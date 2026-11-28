@@ -4,7 +4,6 @@ import os from "os";
 import path from "path";
 import {
     validateNetscapeCookies,
-    mapBrowserCookieError,
     CookieManager,
     COOKIES_SCHEMA_VERSION,
     ACCOUNT_ACCESS_NOTICE
@@ -61,27 +60,6 @@ describe("validateNetscapeCookies", () => {
         const r = validateNetscapeCookies("site.org\tFALSE\t/\tFALSE\t0\tsid\tabc");
         expect(r.valid).toBe(true);
         expect(r.domains).toEqual(["site.org"]);
-    });
-});
-
-describe("mapBrowserCookieError", () => {
-    test("locked database suggests closing the browser", () => {
-        const msg = mapBrowserCookieError("ERROR: cookies database is locked");
-        expect(msg).toMatch(/close that browser/i);
-    });
-    test("app-bound encryption suggests cookies.txt import", () => {
-        const msg = mapBrowserCookieError("failed to decrypt with error: The requested operation is not supported (app-bound encryption)");
-        expect(msg).toMatch(/cookies\.txt/i);
-    });
-    test("zero cookies suggests login/profile check", () => {
-        expect(mapBrowserCookieError("Extracted 0 cookies from chrome")).toMatch(/logged in/i);
-    });
-    test("keyring failures mapped", () => {
-        expect(mapBrowserCookieError("unable to open keyring")).toMatch(/keyring|cookies\.txt/i);
-    });
-    test("unknown text returns null", () => {
-        expect(mapBrowserCookieError("unrelated error")).toBeNull();
-        expect(mapBrowserCookieError(null)).toBeNull();
     });
 });
 

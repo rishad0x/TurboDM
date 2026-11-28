@@ -6,6 +6,7 @@ import { DownloadStatus, FileCategory, getFileCategory, getCategoryFolder, Speed
 import { downloadSegment } from "./worker.js";
 import { isYtDlpUrl, isHlsUrl, probeWithYtDlp, YtDlpDownload, findDownloadedFile } from "./ytdlpEngine.js";
 import { decideRoute } from "./smartRoute.js";
+import { DEFAULT_OUTPUT_TEMPLATE } from "./ytdlp.js";
 import { sanitizeFilename } from "./taskValidation.js";
 
 const MIN_SEGMENT_SIZE = 1 * 1024 * 1024;
@@ -547,7 +548,7 @@ export class DownloadEngine extends EventEmitter {
             }
             await fs.promises.mkdir(finalDir, { recursive: true }).catch(() => {});
 
-                                    const savePath = join(finalDir, "%(title).180B [%(id)s].%(ext)s");
+                                    const savePath = join(finalDir, DEFAULT_OUTPUT_TEMPLATE);
 
             const dl = new YtDlpDownload({
                 url,

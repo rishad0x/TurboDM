@@ -4,6 +4,7 @@ import fs from "fs";
 import crypto from "crypto";
 import { join, dirname, basename } from "path";
 import {
+    DEFAULT_OUTPUT_TEMPLATE,
     ensureBinary,
     getFfmpegPath,
     getJsRuntime,
@@ -192,7 +193,6 @@ export async function probeWithYtDlp(url, headers = {}, cookieArgs = [], options
             uploader: data.uploader || data.channel || data.uploader_id || null,
             isLive: !!data.is_live,
             isPlaylist: data._type === "playlist",
-            defaultFormatId: data.format_id ? String(data.format_id) : null,
             formats
         };
 
@@ -337,7 +337,7 @@ export class YtDlpDownload extends EventEmitter {
             cookieArgs: this.cookieArgs,
             userAgent: this.headers["User-Agent"] || this.headers["user-agent"] || undefined,
             referer: this.headers["Referer"] || this.headers["referer"] || undefined,
-            outputTemplate: join(outputDir, "%(title).180B [%(id)s].%(ext)s"),
+            outputTemplate: join(outputDir, DEFAULT_OUTPUT_TEMPLATE),
             hasFfmpeg: !!(await getFfmpegPath()),
             allowPlaylist: false
         });
