@@ -671,6 +671,20 @@
                         </div>
                     </div>
 
+                    <div class="settings-section">
+                        <h4>App Updates</h4>
+                        <div class="settings-grid">
+                            <label>Status</label>
+                            <span id="appUpdateStatusLine" class="status-line">checking…</span>
+                            <label>Update</label>
+                            <button class="btn btn-secondary" id="appUpdateCheckBtn" type="button">Check for update</button>
+                            <label>Install</label>
+                            <button class="btn btn-primary" id="appUpdateInstallBtn" type="button" style="display:none;">Restart to install</button>
+                            <label>Check on startup</label>
+                            <input type="checkbox" id="setAutoCheckAppUpdates">
+                        </div>
+                    </div>
+
                     <div class="settings-error" id="settingsError" style="display:none;"></div>
                 </div>
                 <div class="modal-footer">

@@ -112,6 +112,10 @@ const setAutoUpdate = document.getElementById("setAutoUpdate");
 const ytdlpUpdateBtn = document.getElementById("ytdlpUpdateBtn");
 const bunStatusLine = document.getElementById("bunStatusLine");
 const bunUpdateBtn = document.getElementById("bunUpdateBtn");
+const appUpdateStatusLine = document.getElementById("appUpdateStatusLine");
+const appUpdateCheckBtn = document.getElementById("appUpdateCheckBtn");
+const appUpdateInstallBtn = document.getElementById("appUpdateInstallBtn");
+const setAutoCheckAppUpdates = document.getElementById("setAutoCheckAppUpdates");
 const setDetectClipboard = document.getElementById("setDetectClipboard");
 const setCloseToTray = document.getElementById("setCloseToTray");
 const btnLaunchOnboarding = document.getElementById("btnLaunchOnboarding");
@@ -435,7 +439,7 @@ function applyTransparency(reduce) {
     }
 }
 
-function showToast(message, type = "info", duration = 3500) {
+function showToast(message, type = "info", duration = 3500, action = null) {
     const container = document.getElementById("toastContainer");
     if (!container) return;
     const toast = document.createElement("div");
@@ -450,9 +454,14 @@ function showToast(message, type = "info", duration = 3500) {
         iconSvg = `<svg class="toast-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`;
     }
 
+    const actionBtn = (action && typeof action.onClick === "function")
+        ? `<button class="toast-action" data-toast-action>${escapeHtml(action.label || "OK")}</button>`
+        : "";
+
     toast.innerHTML = `
         <span class="toast-icon-wrap">${iconSvg}</span>
         <span class="toast-text">${escapeHtml(message)}</span>
+        ${actionBtn}
         <button class="toast-dismiss" aria-label="Dismiss">✕</button>
     `;
 
@@ -468,6 +477,14 @@ function showToast(message, type = "info", duration = 3500) {
         e.stopPropagation();
         dismiss();
     });
+    const actionEl = toast.querySelector("[data-toast-action]");
+    if (actionEl) {
+        actionEl.addEventListener("click", (e) => {
+            e.stopPropagation();
+            dismiss();
+            action.onClick();
+        });
+    }
     toast.addEventListener("click", dismiss);
 
     container.appendChild(toast);
@@ -2248,6 +2265,7 @@ function openSettingsModal() {
     fillSettingsForm();
     refreshYtdlpStatus();
     refreshBunStatus();
+    refreshAppUpdateStatus();
 }
 
 function closeSettingsModal() {
@@ -2304,6 +2322,7 @@ function fillSettingsForm() {
     setProxy.value = s.proxy || "";
     setYtdlpChannel.value = s.ytdlpChannel || "stable";
     setAutoUpdate.checked = !!s.autoUpdateYtdlp;
+    if (setAutoCheckAppUpdates) setAutoCheckAppUpdates.checked = s.autoCheckAppUpdates !== false;
     fillDefaultCookieSelect(s.defaultCookieProfileId ?? null);
     if (settingsDirtyBadge) settingsDirtyBadge.style.display = "none";
 }
@@ -2378,7 +2397,8 @@ function setupSettingsUI() {
             limitRate: setLimitRate.value.trim(),
             proxy: setProxy.value.trim(),
             ytdlpChannel: setYtdlpChannel.value,
-            autoUpdateYtdlp: setAutoUpdate.checked
+            autoUpdateYtdlp: setAutoUpdate.checked,
+            autoCheckAppUpdates: setAutoCheckAppUpdates ? setAutoCheckAppUpdates.checked : true
         };
         settingsSaveBtn.disabled = true;
         settingsSaveBtn.textContent = "Saving…";
@@ -2439,6 +2459,37 @@ function setupSettingsUI() {
             }
         });
     }
+
+    if (appUpdateCheckBtn) {
+        appUpdateCheckBtn.addEventListener("click", async () => {
+            appUpdateCheckBtn.disabled = true;
+            appUpdateCheckBtn.textContent = "Checking…";
+            try {
+                const current = await api.appUpdateStatus();
+                if (current.portable || !current.supported) {
+                    // Portable/dev builds can't self-update — the Releases page is the update path.
+                    await api.openExternal(APP_RELEASES_URL);
+                    await renderAppUpdateStatus(current);
+                    return;
+                }
+                await renderAppUpdateStatus(await api.appUpdateCheck(), { manual: true });
+            } catch (err) {
+                if (appUpdateStatusLine) appUpdateStatusLine.textContent = `✖ ${String(err.message || err).split("\n")[0]}`;
+            } finally {
+                appUpdateCheckBtn.disabled = false;
+                appUpdateCheckBtn.textContent = "Check for update";
+            }
+        });
+    }
+    if (appUpdateInstallBtn) {
+        appUpdateInstallBtn.addEventListener("click", async () => {
+            appUpdateInstallBtn.disabled = true;
+            try { await api.appUpdateInstall(); } catch (err) {
+                showToast(`Update install failed: ${String(err.message || err).split("\n")[0]}`, "error");
+                appUpdateInstallBtn.disabled = false;
+            }
+        });
+    }
 }
 
 async function refreshBunStatus() {
@@ -2453,6 +2504,41 @@ async function refreshBunStatus() {
         }
     } catch (err) {
         bunStatusLine.textContent = `✖ ${String(err.message || err).split("\n")[0]}`;
+    }
+}
+
+const APP_RELEASES_URL = "https://github.com/rishad0x/TurboDM/releases/latest";
+
+function appUpdateStatusText(st) {
+    if (st.portable) return "Portable build — updates live on the GitHub Releases page";
+    if (!st.supported) return "Updates unavailable in this build";
+    if (st.downloaded) return `✔ ${st.latest || "new version"} downloaded — restart to install`;
+    if (st.downloading) return `Downloading update… ${st.progress?.percent ?? 0}%`;
+    if (st.checking) return "checking…";
+    if (st.latest && st.latest !== st.currentVersion) return `Update ${st.latest} available`;
+    if (st.error) return `✖ ${String(st.error).split("\n")[0]}`;
+    return `✔ v${st.currentVersion} — up to date`;
+}
+
+async function renderAppUpdateStatus(st, { manual = false } = {}) {
+    if (appUpdateStatusLine) {
+        appUpdateStatusLine.textContent = (manual && st.error)
+            ? `✖ ${String(st.error).split("\n")[0]}`
+            : appUpdateStatusText(st);
+    }
+    if (appUpdateInstallBtn) {
+        appUpdateInstallBtn.style.display = st.downloaded ? "" : "none";
+        appUpdateInstallBtn.disabled = false;
+    }
+    return st;
+}
+
+async function refreshAppUpdateStatus() {
+    if (!api || !api.appUpdateStatus || !appUpdateStatusLine) return;
+    try {
+        await renderAppUpdateStatus(await api.appUpdateStatus());
+    } catch (err) {
+        appUpdateStatusLine.textContent = `✖ ${String(err.message || err).split("\n")[0]}`;
     }
 }
 
@@ -2746,5 +2832,32 @@ function setupIPCListeners() {
             updateGlobalMetrics();
             updateRibbonState();
         }
+    });
+
+    api.onAppUpdateEvent((payload) => {
+        if (!payload?.type) return;
+        if (payload.type === "available") {
+            showToast(`TurboDM ${payload.version} is available`, "info", 10000, {
+                label: "Update now",
+                onClick: async () => {
+                    try {
+                        showToast("Downloading update…", "info");
+                        await api.appUpdateDownload();
+                    } catch (err) {
+                        showToast(`Update download failed: ${String(err.message || err).split("\n")[0]}`, "error");
+                    }
+                }
+            });
+        } else if (payload.type === "downloaded") {
+            showToast(`Update ${payload.version || ""} downloaded`, "success", 10000, {
+                label: "Restart to install",
+                onClick: async () => {
+                    try { await api.appUpdateInstall(); } catch (err) {
+                        showToast(`Update install failed: ${String(err.message || err).split("\n")[0]}`, "error");
+                    }
+                }
+            });
+        }
+        // Passive checks never toast on errors or not-available — silent by design.
     });
 }

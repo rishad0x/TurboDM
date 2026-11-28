@@ -2129,6 +2129,23 @@ body.has-active-downloads .speed-pulse-dot {
     background: rgba(255, 255, 255, 0.08);
 }
 
+.toast-action {
+    background: var(--accent-cyan);
+    border: none;
+    color: #04141a;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 6px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.toast-action:hover {
+    filter: brightness(1.15);
+}
+
 .help-section {
     margin-bottom: 22px;
 }
