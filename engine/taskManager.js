@@ -35,6 +35,7 @@ export class TaskManager extends EventEmitter {
         autoStart = true,
         cookieProfileId = null,
         sessionCookies = null,
+        flatSave = false,
         formatId = null,
         formatNeedsAudio = false,
         audioOnly = false,
@@ -89,6 +90,7 @@ export class TaskManager extends EventEmitter {
             headers,
             autoStart,
             cookieArgs,
+            flatSave,
             ytOptions: {
                 cookieProfileId: resolvedProfileId,
                 formatId,

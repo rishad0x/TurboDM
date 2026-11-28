@@ -26,7 +26,6 @@ const api = {
 
     appUpdateStatus: () => ipcRenderer.invoke("app-update:status"),
     appUpdateCheck: () => ipcRenderer.invoke("app-update:check"),
-    appUpdateDownload: () => ipcRenderer.invoke("app-update:download"),
     appUpdateInstall: () => ipcRenderer.invoke("app-update:install"),
 
     selectFolder: (defaultPath) => ipcRenderer.invoke("select-folder", defaultPath),

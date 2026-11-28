@@ -425,10 +425,6 @@ function setupIPC() {
         if (!appUpdaterMod) throw new Error("Updater unavailable");
         return appUpdaterMod.checkForAppUpdate();
     });
-    ipcMain.handle("app-update:download", async () => {
-        if (!appUpdaterMod) throw new Error("Updater unavailable");
-        return appUpdaterMod.downloadAppUpdate();
-    });
     ipcMain.handle("app-update:install", () => {
         if (!appUpdaterMod) throw new Error("Updater unavailable");
         return appUpdaterMod.installAppUpdate();
@@ -628,10 +624,16 @@ async function initEngine() {
 
     try {
         appUpdaterMod = await import("./app-updater.js");
-        await appUpdaterMod.initAppUpdater((payload) => {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send("app-update-event", payload);
-            }
+        await appUpdaterMod.initAppUpdater({
+            sendEvent: (payload) => {
+                if (mainWindow && !mainWindow.isDestroyed()) {
+                    mainWindow.webContents.send("app-update-event", payload);
+                }
+            },
+            createTask: (data) => taskManager.createTask(data),
+            getAllTasks: () => taskManager.getAllTasks(),
+            resumeTask: (id) => taskManager.resumeTask(id),
+            onTaskCompleted: (fn) => taskManager.on("taskCompleted", fn)
         });
     } catch (err) {
         appUpdaterMod = null;
@@ -650,7 +652,7 @@ function maybeAutoUpdateYtdlp() {
 
 function maybeCheckForAppUpdate() {
     try {
-        if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+        if (!app.isPackaged) return;
         if (!settingsStore?.getAll().autoCheckAppUpdates) return;
         setTimeout(() => {
             appUpdaterMod?.checkForAppUpdate().catch(() => {});

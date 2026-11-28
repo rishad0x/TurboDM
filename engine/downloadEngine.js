@@ -533,7 +533,8 @@ export class DownloadEngine extends EventEmitter {
         headers = {},
         autoStart = true,
         cookieArgs = [],
-        ytOptions = {}
+        ytOptions = {},
+        flatSave = false
     }) {
         const info = await DownloadEngine.resolveFileInfo(url, headers, cookieArgs);
 
@@ -543,7 +544,7 @@ export class DownloadEngine extends EventEmitter {
             const catFolder = getCategoryFolder(getFileCategory(resolvedName));
 
             let finalDir = saveDir;
-            if (saveDir && !saveDir.toLowerCase().endsWith(catFolder.toLowerCase())) {
+            if (saveDir && !flatSave && !saveDir.toLowerCase().endsWith(catFolder.toLowerCase())) {
                 finalDir = join(saveDir, catFolder);
             }
             await fs.promises.mkdir(finalDir, { recursive: true }).catch(() => {});
@@ -578,7 +579,7 @@ export class DownloadEngine extends EventEmitter {
         const catFolder = getCategoryFolder(category);
 
         let finalDir = saveDir;
-        if (saveDir) {
+        if (saveDir && !flatSave) {
             if (!saveDir.toLowerCase().endsWith(catFolder.toLowerCase())) {
                 finalDir = join(saveDir, catFolder);
             }
