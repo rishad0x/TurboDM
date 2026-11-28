@@ -207,3 +207,25 @@ export function installAppUpdate() {
     proc.unref();
     setTimeout(() => app.quit(), 300);
 }
+
+let installOnQuit = false;
+
+export function armInstallOnQuit() {
+    installOnQuit = true;
+}
+
+// Called from the app's before-quit: spawns the installer detached so it
+// survives the process exiting, and reports whether one was launched.
+export function runInstallerOnQuitIfArmed() {
+    if (!installOnQuit) return false;
+    installOnQuit = false;
+    const info = downloadedInfo || readState();
+    if (!info?.filePath || !fs.existsSync(info.filePath)) return false;
+    try {
+        const proc = spawn(info.filePath, [], { detached: true, stdio: "ignore" });
+        proc.unref();
+        return true;
+    } catch (_) {
+        return false;
+    }
+}

@@ -2477,15 +2477,11 @@ function setupSettingsUI() {
 
 const APP_RELEASES_URL = "https://github.com/rishad0x/TurboDM/releases/latest";
 
-let sawDownloadActivity = false;
-
 function appUpdateStatusText(st) {
-    if (st.portable) return "Portable build — updates live on the GitHub Releases page";
     if (!st.supported) return "Updates unavailable in this build";
-    if (st.downloaded) return `✔ ${st.latest || "new version"} downloaded — restart to install`;
-    if (st.downloading) return `Downloading update… ${st.progress?.percent ?? 0}%`;
-    if (st.checking) return "checking…";
-    if (st.latest && st.latest !== st.currentVersion) return `Update ${st.latest} available`;
+    if (st.downloaded) return `✔ Update ${st.latest || ""} downloaded — ready to install`;
+    if (st.downloading) return `Downloading update ${st.latest || ""} — see it in the download list`;
+    if (st.latest) return `Update ${st.latest} available — downloading`;
     if (st.error) return `✖ ${String(st.error).split("\n")[0]}`;
     return `✔ v${st.currentVersion} — up to date`;
 }
@@ -2796,14 +2792,9 @@ function setupIPCListeners() {
     api.onAppUpdateEvent((payload) => {
         if (!payload?.type) return;
         if (payload.type === "available") {
-            showToast(`New update ${payload.version} found — downloading in background…`, "info", 5000);
-        } else if (payload.type === "progress") {
-            if (appUpdateStatusLine) {
-                appUpdateStatusLine.textContent = `Downloading update… ${payload.percent ?? 0}%`;
-            }
-            sawDownloadActivity = true;
+            showToast(`Update ${payload.version} added to your download list`, "info", 6000);
         } else if (payload.type === "downloaded") {
-            showToast(`New update ${payload.version || ""} downloaded`, "success", 15000, [
+            showToast(`New update ${payload.version} is downloaded at ${payload.filePath}`, "success", 0, [
                 {
                     label: "Install now",
                     onClick: async () => {
@@ -2813,15 +2804,19 @@ function setupIPCListeners() {
                     }
                 },
                 {
+                    label: "Show in folder",
+                    onClick: () => api.showInFolder(payload.filePath)
+                },
+                {
                     label: "Install on restart",
-                    onClick: () => showToast("The update installs automatically when you exit TurboDM.", "info", 6000)
+                    onClick: async () => {
+                        try { await api.appUpdateArmRestartInstall(); } catch (_) {}
+                        showToast("The update installs automatically when you exit TurboDM.", "info", 6000);
+                    }
                 }
             ]);
         } else if (payload.type === "error") {
-            if (sawDownloadActivity) {
-                sawDownloadActivity = false;
-                showToast(`Update failed: ${String(payload.message || "").split("\n")[0]}`, "error");
-            }
+            showToast(`Update failed: ${String(payload.message || "").split("\n")[0]}`, "error");
         }
     });
 }

@@ -429,6 +429,11 @@ function setupIPC() {
         if (!appUpdaterMod) throw new Error("Updater unavailable");
         return appUpdaterMod.installAppUpdate();
     });
+    ipcMain.handle("app-update:arm-restart-install", () => {
+        if (!appUpdaterMod) throw new Error("Updater unavailable");
+        appUpdaterMod.armInstallOnQuit();
+        return { ok: true };
+    });
 
         ipcMain.handle("get-default-save-dir", () => {
         return getDefaultSaveDir();
@@ -652,7 +657,6 @@ function maybeAutoUpdateYtdlp() {
 
 function maybeCheckForAppUpdate() {
     try {
-        if (!app.isPackaged) return;
         if (!settingsStore?.getAll().autoCheckAppUpdates) return;
         setTimeout(() => {
             appUpdaterMod?.checkForAppUpdate().catch(() => {});
@@ -684,6 +688,7 @@ app.whenReady().then(async () => {
 app.on("before-quit", () => {
     isQuitting = true;
             try { taskManager?.engine?.persist(); } catch (_) {}
+    try { appUpdaterMod?.runInstallerOnQuitIfArmed?.(); } catch (_) {}
 });
 
 app.on("window-all-closed", (e) => {

@@ -27,6 +27,7 @@ const api = {
     appUpdateStatus: () => ipcRenderer.invoke("app-update:status"),
     appUpdateCheck: () => ipcRenderer.invoke("app-update:check"),
     appUpdateInstall: () => ipcRenderer.invoke("app-update:install"),
+    appUpdateArmRestartInstall: () => ipcRenderer.invoke("app-update:arm-restart-install"),
 
     selectFolder: (defaultPath) => ipcRenderer.invoke("select-folder", defaultPath),
     getDefaultSaveDir: () => ipcRenderer.invoke("get-default-save-dir"),
