@@ -293,12 +293,15 @@ function normalizeTask(raw) {
     const prev = tasksMap.get(raw.id);
     const totalSize = raw.totalSize || raw.size || 0;
 
-    let downloaded = raw.downloadedBytes || raw.downloaded || 0;
+    let downloaded = raw.downloadedBytes || raw.downloaded || raw.downloadedSize || 0;
     if (prev && prev.status === "downloading" && downloaded < prev.downloadedBytes) {
         downloaded = prev.downloadedBytes;
     }
 
-    let percent = typeof raw.percent === "number" && raw.percent > 0 ? raw.percent : (totalSize > 0 ? Math.min(100, (downloaded / totalSize) * 100) : 0);
+    let percent = 0;
+    if (typeof raw.progress === "number" && raw.progress > 0) percent = raw.progress;
+    else if (typeof raw.percent === "number" && raw.percent > 0) percent = raw.percent;
+    else if (totalSize > 0) percent = Math.min(100, (downloaded / totalSize) * 100);
     let status = (raw.status || "Queued").toLowerCase();
     if (status === "completed") {
         percent = 100;

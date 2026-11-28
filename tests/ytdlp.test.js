@@ -276,6 +276,18 @@ describe("parseProgressLine", () => {
         expect(parseProgressLine("")).toBeNull();
         expect(parseProgressLine(null)).toBeNull();
     });
+
+    test("fragment lines derive overall percent from the fragment index", () => {
+        const r = parseProgressLine("[download] 100.0% of ~   1.00KiB at    2.86KiB/s ETA Unknown (frag 12/46)");
+        expect(r.percent).toBeCloseTo((12 / 46) * 100, 1);
+        expect(r.totalSize).toBe(0);
+        expect(r.speed).toBe(Math.round(2.86 * 1024));
+    });
+
+    test("last fragment reports full progress", () => {
+        const r = parseProgressLine("[download]  88.0% of ~ 900.00KiB at    3.00KiB/s ETA Unknown (frag 45/46)");
+        expect(r.percent).toBeCloseTo((45 / 46) * 100, 1);
+    });
 });
 
 describe("parseSumsForAsset", () => {

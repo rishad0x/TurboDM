@@ -289,11 +289,19 @@ export function parseProgressLine(line) {
 
     const pctMatch = /(\d+(?:\.\d+)?)%/.exec(line);
     if (!pctMatch) return null;
-    const percent = Math.min(100, Math.max(0, parseFloat(pctMatch[1])));
+    const fragMatch = /frag\s+(\d+)\/(\d+)/.exec(line);
+    let percent;
+    if (fragMatch) {
+        const fragTotal = parseInt(fragMatch[2], 10);
+        if (!fragTotal) return null;
+        percent = Math.min(100, Math.max(0, (parseInt(fragMatch[1], 10) / fragTotal) * 100));
+    } else {
+        percent = Math.min(100, Math.max(0, parseFloat(pctMatch[1])));
+    }
 
     let totalSize = 0;
     const sizeMatch = /of (?:~\s*)?([\d.]+)\s*([KMGTP]?i?B)/i.exec(line);
-    if (sizeMatch) {
+    if (sizeMatch && !fragMatch) {
         const num = parseFloat(sizeMatch[1]);
         const unit = sizeMatch[2].toUpperCase();
         let mult = 1;
