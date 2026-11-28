@@ -1890,60 +1890,40 @@ function currentCookieSelection() {
     return v;
 }
 
-function populateFormatOptions(sel, ytInfo, settings) {
+function populateFormatOptions(sel, ytInfo) {
     sel.innerHTML = "";
-    const q = settings?.defaultQuality ?? "best";
-    const qLabel = q === "best" ? "Best available (efficient codecs)"
-        : q === "max" ? "Highest quality (max bitrate)"
-        : q === "audio" ? "Audio only"
-        : `${q}p cap`;
-    const auto = document.createElement("option");
-    auto.value = "auto";
-    auto.textContent = `⭐ Best quality — ${qLabel} (recommended)`;
-    sel.appendChild(auto);
+    const options = ytInfo?.qualityOptions || [];
 
-    const formats = (ytInfo?.formats || []).filter(f => f.formatId);
-
-    const premerged = formats.filter(f => f.hasVideo && f.hasAudio).sort((a, b) => (b.height || 0) - (a.height || 0));
-
-    const videoOnly = formats.filter(f => f.hasVideo && !f.hasAudio).sort((a, b) => (b.height || 0) - (a.height || 0));
-
-    const audioOnly = formats.filter(f => f.hasAudio && !f.hasVideo).sort((a, b) => (b.tbr || 0) - (a.tbr || 0));
-
-    const addOpt = (value, label) => {
+    const addOpt = (value, label, group = null) => {
         const o = document.createElement("option");
         o.value = value;
         o.textContent = label;
-        sel.appendChild(o);
+        (group || sel).appendChild(o);
     };
 
-    if (premerged.length || videoOnly.length) {
-        const g1 = document.createElement("optgroup");
-        g1.label = "Video";
-        for (const f of premerged) {
-            const o = document.createElement("option");
-            o.value = `id:${f.formatId}`;
-            o.textContent = `${f.height ? f.height + "p" : "video"} · ${f.ext} · pre-merged${f.filesize ? " · " + formatBytes(f.filesize) : ""}`;
-            g1.appendChild(o);
+    const fallback = options.length === 0;
+    let videoGroup = null;
+    let audioGroup = null;
+    if (!fallback) {
+        for (const opt of options) {
+            if (opt.value === "q:audio") {
+                if (!audioGroup) {
+                    audioGroup = document.createElement("optgroup");
+                    audioGroup.label = "Audio";
+                    sel.appendChild(audioGroup);
+                }
+                addOpt(opt.value, opt.label, audioGroup);
+            } else {
+                if (!videoGroup) {
+                    videoGroup = document.createElement("optgroup");
+                    videoGroup.label = "Video";
+                    sel.appendChild(videoGroup);
+                }
+                addOpt(opt.value, opt.label, videoGroup);
+            }
         }
-        for (const f of videoOnly.slice(0, 15)) {
-            const o = document.createElement("option");
-            o.value = `id:${f.formatId}`;
-            o.textContent = `${f.height ? f.height + "p" : "video"} · ${f.ext} · ${f.vcodec || ""} + bestaudio${f.filesize ? " · " + formatBytes(f.filesize) : ""}`;
-            g1.appendChild(o);
-        }
-        sel.appendChild(g1);
-    }
-    if (audioOnly.length) {
-        const g2 = document.createElement("optgroup");
-        g2.label = "Audio";
-        for (const f of audioOnly.slice(0, 10)) {
-            const o = document.createElement("option");
-            o.value = `id:${f.formatId}`;
-            o.textContent = `${f.ext} · ${Math.round(f.tbr || 0)}k${f.filesize ? " · " + formatBytes(f.filesize) : ""}`;
-            g2.appendChild(o);
-        }
-        sel.appendChild(g2);
+    } else {
+        addOpt("auto", "Best available — app default");
     }
 }
 
@@ -1990,7 +1970,7 @@ async function inspectUrl() {
             } else {
                 probedMetaRow.style.display = "none";
             }
-            populateFormatOptions(modalFormatSelect, yt, settingsCache);
+            populateFormatOptions(modalFormatSelect, yt);
             ytOptionsSection.style.display = "block";
             if (info.error) {
                 probeError.textContent = `⚠️ ${info.error}`;
@@ -2564,6 +2544,10 @@ async function populateSmartCookieSelect() {
 
 function formatOptionsFromPicker(fmtVal, ytInfo) {
     const opts = {};
+    const derived = (ytInfo?.qualityOptions || []).find(o => o.value === fmtVal);
+    if (derived) {
+        return { ...derived.taskOptions };
+    }
     if (fmtVal === "audio") {
         opts.audioOnly = true;
     } else if (fmtVal && fmtVal.startsWith("id:")) {
@@ -2659,7 +2643,7 @@ async function smartGoQuality() {
     } else {
         smartThumb.style.display = "none";
     }
-    populateFormatOptions(smartFormatSelect, yt, settingsCache);
+    populateFormatOptions(smartFormatSelect, yt);
     smartQualityError.style.display = "none";
     smartShowPhase("quality");
 }

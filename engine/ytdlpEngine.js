@@ -15,6 +15,8 @@ import {
 } from "./ytdlp.js";
 import { DownloadStatus, getFileCategory } from "./model.js";
 
+import { deriveQualityOptions } from "./qualityOptions.js";
+
 import { EXTRACTOR_KEYWORDS, SHORT_MEDIA_HOSTS } from "./supportedExtractors.js";
 
 const GENERIC_TLDS = new Set([
@@ -193,6 +195,9 @@ export async function probeWithYtDlp(url, headers = {}, cookieArgs = [], options
             defaultFormatId: data.format_id ? String(data.format_id) : null,
             formats
         };
+
+        info.qualityOptions = deriveQualityOptions(formats, !!(await getFfmpegPath()));
+
         return { info, error: null };
     } catch (err) {
         const friendly = classifyYtDlpError(err.message || "");
