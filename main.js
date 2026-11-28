@@ -3,7 +3,6 @@ import { join, dirname, basename, normalize } from "path";
 import { fileURLToPath } from "url";
 import os from "os";
 import fs from "fs";
-import { sanitizeFilename, validateSaveDirPath } from "./engine/taskValidation.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -107,6 +106,8 @@ async function createWindow() {
     });
 
     mainWindow.loadFile(join(__dirname, "public", "index.html"));
+
+    mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
     mainWindow.on("close", (e) => {
         const closeToTray = settingsStore?.getAll()?.closeToTray !== false;
@@ -503,7 +504,7 @@ function setupIPC() {
     });
 
     ipcMain.handle("open-external", async (_event, url) => {
-        if (url) {
+        if (typeof url === "string" && url.startsWith("https://")) {
             await shell.openExternal(url);
             return { success: true };
         }

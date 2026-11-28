@@ -155,3 +155,45 @@ describe("TaskManager.createTask connections plumbing", () => {
         expect(captured?.connections).toBeNull();
     });
 });
+
+describe("TaskManager.createTask validation", () => {
+    function stubEngine(tm) {
+        let captured = null;
+        tm.engine.addDownload = async (opts) => {
+            captured = opts;
+            return { id: "stub", toJSON: () => ({ id: "stub" }) };
+        };
+        return () => captured;
+    }
+
+    test("rejects a protected system saveDir", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "C:\\Windows\\Temp" });
+        await expect(tm.createTask({ url: "https://example.com/f.zip" })).rejects.toThrow(/Invalid save directory/);
+    });
+
+    test("rejects a relative saveDir", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "downloads" });
+        await expect(tm.createTask({ url: "https://example.com/f.zip" })).rejects.toThrow(/Invalid save directory/);
+    });
+
+    test("rejects a saveDir with traversal segments", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "C:\\tmp" });
+        await expect(tm.createTask({ url: "https://example.com/f.zip", saveDir: "C:\\tmp\\..\\Windows\\Temp" }))
+            .rejects.toThrow(/Invalid save directory/);
+    });
+
+    test("sanitizes traversal filenames before they reach the engine", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "C:\\tmp\\turbodm-test" });
+        const getCaptured = stubEngine(tm);
+        await tm.createTask({ url: "https://example.com/f.zip", fileName: "..\\..\\evil.exe" });
+        expect(getCaptured().fileName).toBe("evil.exe");
+    });
+
+    test("accepts a normal saveDir and file", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "C:\\tmp\\turbodm-test" });
+        const getCaptured = stubEngine(tm);
+        await tm.createTask({ url: "https://example.com/f.zip", fileName: "My File.zip" });
+        expect(getCaptured().fileName).toBe("My File.zip");
+        expect(getCaptured().saveDir).toBe("C:\\tmp\\turbodm-test");
+    });
+});

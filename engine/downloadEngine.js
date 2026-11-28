@@ -6,6 +6,7 @@ import { DownloadStatus, FileCategory, getFileCategory, getCategoryFolder, Speed
 import { downloadSegment } from "./worker.js";
 import { isYtDlpUrl, isHlsUrl, probeWithYtDlp, YtDlpDownload, findDownloadedFile } from "./ytdlpEngine.js";
 import { decideRoute } from "./smartRoute.js";
+import { sanitizeFilename } from "./taskValidation.js";
 
 const MIN_SEGMENT_SIZE = 1 * 1024 * 1024;
 
@@ -537,7 +538,7 @@ export class DownloadEngine extends EventEmitter {
 
                         if (info.isYtDlp) {
             const opts = { ...ytOptions, cookieArgs };
-            const resolvedName = fileName || info.fileName || (info.ytInfo?.fileName) || `video_${Date.now().toString(36)}.mp4`;
+            const resolvedName = sanitizeFilename(fileName || info.fileName || (info.ytInfo?.fileName) || `video_${Date.now().toString(36)}.mp4`);
             const catFolder = getCategoryFolder(getFileCategory(resolvedName));
 
             let finalDir = saveDir;
@@ -571,7 +572,7 @@ export class DownloadEngine extends EventEmitter {
             return dl;
         }
 
-                const resolvedName = fileName || info.fileName || `download_${Date.now().toString(36)}.bin`;
+                const resolvedName = sanitizeFilename(fileName || info.fileName || `download_${Date.now().toString(36)}.bin`);
         const category = getFileCategory(resolvedName);
         const catFolder = getCategoryFolder(category);
 

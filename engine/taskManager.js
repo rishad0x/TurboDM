@@ -1,5 +1,6 @@
 import { EventEmitter } from "events";
 import { DownloadEngine } from "./downloadEngine.js";
+import { sanitizeFilename, validateSaveDirPath } from "./taskValidation.js";
 
 export class TaskManager extends EventEmitter {
 
@@ -76,10 +77,14 @@ export class TaskManager extends EventEmitter {
         }
 
         const targetDir = saveDir || this.defaultSaveDir;
+        const dirCheck = validateSaveDirPath(targetDir);
+        if (!dirCheck.ok) {
+            throw new Error(`Invalid save directory: ${dirCheck.reason}`);
+        }
         const dl = await this.engine.addDownload({
             url,
             saveDir: targetDir,
-            fileName,
+            fileName: fileName ? sanitizeFilename(fileName) : null,
             connections,
             headers,
             autoStart,
