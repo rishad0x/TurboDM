@@ -11,6 +11,8 @@ if (process.platform === "win32") {
     app.setAppUserModelId("com.rishad.turbodm");
 }
 
+process.env.TURBODM_VERSION = app.getVersion();
+
 if (process.env.TURBODM_USER_DATA_DIR) {
     app.setPath("userData", process.env.TURBODM_USER_DATA_DIR);
 }
@@ -143,7 +145,7 @@ function createTray() {
     }
 
     tray = new Tray(trayIcon);
-    tray.setToolTip("TurboDM - Download Manager");
+    tray.setToolTip(`TurboDM v${app.getVersion()} - Download Manager`);
 
     const updateContextMenu = () => {
         const isAutoStart = app.getLoginItemSettings().openAtLogin;

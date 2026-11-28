@@ -42,6 +42,7 @@ const api = {
     closeWindow: () => ipcRenderer.invoke("window-close"),
     setTitleBarOverlay: (options) => ipcRenderer.invoke("set-title-bar-overlay", options),
     platform: process.platform,
+    appVersion: process.env.TURBODM_VERSION || "",
 
     onActionOpenAddModal: (callback) => {
         const handler = () => callback();

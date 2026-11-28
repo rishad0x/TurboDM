@@ -117,6 +117,7 @@ const setAutoCheckAppUpdates = document.getElementById("setAutoCheckAppUpdates")
 const setDetectClipboard = document.getElementById("setDetectClipboard");
 const setCloseToTray = document.getElementById("setCloseToTray");
 const btnLaunchOnboarding = document.getElementById("btnLaunchOnboarding");
+const appVersionLabel = document.getElementById("appVersionLabel");
 
 const toolHelpBtn = document.getElementById("toolHelpBtn");
 const helpModal = document.getElementById("helpModal");
@@ -591,6 +592,9 @@ function setupClipboardDetection() {
 }
 
 function setupWindowControls() {
+    if (appVersionLabel && api?.appVersion) {
+        appVersionLabel.textContent = `v${api.appVersion}`;
+    }
 
     if (api?.platform === "win32" || navigator.userAgent.includes("Windows") || navigator.platform.includes("Win")) {
         document.body.classList.add("has-titlebar-overlay");
