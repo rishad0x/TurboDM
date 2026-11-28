@@ -110,8 +110,6 @@ const ytdlpStatusLine = document.getElementById("ytdlpStatusLine");
 const setYtdlpChannel = document.getElementById("setYtdlpChannel");
 const setAutoUpdate = document.getElementById("setAutoUpdate");
 const ytdlpUpdateBtn = document.getElementById("ytdlpUpdateBtn");
-const bunStatusLine = document.getElementById("bunStatusLine");
-const bunUpdateBtn = document.getElementById("bunUpdateBtn");
 const appUpdateStatusLine = document.getElementById("appUpdateStatusLine");
 const appUpdateCheckBtn = document.getElementById("appUpdateCheckBtn");
 const appUpdateInstallBtn = document.getElementById("appUpdateInstallBtn");
@@ -2264,7 +2262,6 @@ function openSettingsModal() {
     settingsError.style.display = "none";
     fillSettingsForm();
     refreshYtdlpStatus();
-    refreshBunStatus();
     refreshAppUpdateStatus();
 }
 
@@ -2438,28 +2435,6 @@ function setupSettingsUI() {
         }
     });
 
-    if (bunUpdateBtn) {
-        bunUpdateBtn.addEventListener("click", async () => {
-            bunUpdateBtn.disabled = true;
-            bunUpdateBtn.textContent = "Upgrading…";
-            try {
-                const res = await api.bunUpdate();
-                if (res.success) {
-                    showToast(`Bun updated: v${res.version || "latest"}`, "success");
-                    if (bunStatusLine) bunStatusLine.textContent = `✔ Bun v${res.version}`;
-                } else {
-                    showToast(`Bun upgrade failed: ${res.error || "unknown"}`, "error");
-                    if (bunStatusLine) bunStatusLine.textContent = `✖ Upgrade failed`;
-                }
-            } catch (err) {
-                showToast(`Bun upgrade error: ${err.message || err}`, "error");
-            } finally {
-                bunUpdateBtn.disabled = false;
-                bunUpdateBtn.textContent = "Check & Upgrade Bun";
-            }
-        });
-    }
-
     if (appUpdateCheckBtn) {
         appUpdateCheckBtn.addEventListener("click", async () => {
             appUpdateCheckBtn.disabled = true;
@@ -2488,21 +2463,6 @@ function setupSettingsUI() {
                 appUpdateInstallBtn.disabled = false;
             }
         });
-    }
-}
-
-async function refreshBunStatus() {
-    if (!api || !api.bunStatus || !bunStatusLine) return;
-    bunStatusLine.textContent = "checking…";
-    try {
-        const info = await api.bunStatus();
-        if (info.available) {
-            bunStatusLine.textContent = `✔ Bun v${info.version}`;
-        } else {
-            bunStatusLine.textContent = `✖ Bun not detected on PATH`;
-        }
-    } catch (err) {
-        bunStatusLine.textContent = `✖ ${String(err.message || err).split("\n")[0]}`;
     }
 }
 

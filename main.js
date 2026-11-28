@@ -3,11 +3,7 @@ import { join, dirname, basename, normalize } from "path";
 import { fileURLToPath } from "url";
 import os from "os";
 import fs from "fs";
-import { execFile } from "child_process";
-import { promisify } from "util";
 import { sanitizeFilename, validateSaveDirPath } from "./engine/taskValidation.js";
-
-const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -437,26 +433,6 @@ function setupIPC() {
     ipcMain.handle("app-update:check", async () => appUpdaterMod.checkForAppUpdate());
     ipcMain.handle("app-update:download", async () => appUpdaterMod.downloadAppUpdate());
     ipcMain.handle("app-update:install", () => appUpdaterMod.installAppUpdate());
-
-    ipcMain.handle("bun:status", async () => {
-        try {
-            const { stdout } = await execFileAsync("bun", ["--version"]);
-            return { available: true, version: stdout.trim() };
-        } catch (err) {
-            return { available: false, error: err.message };
-        }
-    });
-
-    ipcMain.handle("bun:update", async () => {
-        try {
-            const { stdout, stderr } = await execFileAsync("bun", ["upgrade"]);
-            const msg = (stdout || stderr || "Bun upgrade completed").trim();
-            const { stdout: vOut } = await execFileAsync("bun", ["--version"]);
-            return { success: true, message: msg, version: vOut.trim() };
-        } catch (err) {
-            return { success: false, error: err.message };
-        }
-    });
 
         ipcMain.handle("get-default-save-dir", () => {
         return getDefaultSaveDir();

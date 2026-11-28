@@ -26,8 +26,6 @@ const api = {
 
     ytdlpStatus: () => ipcRenderer.invoke("ytdlp:status"),
     ytdlpUpdate: () => ipcRenderer.invoke("ytdlp:update"),
-    bunStatus: () => ipcRenderer.invoke("bun:status"),
-    bunUpdate: () => ipcRenderer.invoke("bun:update"),
 
     appUpdateStatus: () => ipcRenderer.invoke("app-update:status"),
     appUpdateCheck: () => ipcRenderer.invoke("app-update:check"),
