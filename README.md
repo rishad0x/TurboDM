@@ -96,7 +96,7 @@ Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails
 
 - **"Sign in to confirm" / members-only errors** — add a cookie profile for that site (see Cookies above).
 - **"The browser's cookie database is locked"** — close that browser completely, including the tray, and retry. Or use Option 1.
-- **Cookie export fails on Chrome/Edge** — newer versions encrypt cookies; the app can't read them. Use the extension method.
+- **Cookie export fails on Chrome/Edge** — newer versions encrypt cookies; the app can't read them. Use Option 1: a cookie-editor extension in the browser, export **Netscape** format, then **Import cookies.txt** in TurboDM.
 - **A video that used to work now fails** — update yt-dlp (Settings → yt-dlp), or try the nightly channel.
 - **"Requested format is not available"** — the site returned no usable format (often bot-gating, or the picked quality disappeared between check and download). Retry, pick a different quality or cookie profile, or update yt-dlp.
 - **"Could not download the yt-dlp engine"** — GitHub was unreachable when the engine was being fetched. Check your connection/firewall, then Settings → yt-dlp → Check & Update. The installer already ships a working copy; this only matters for updates.

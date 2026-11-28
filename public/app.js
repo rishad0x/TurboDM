@@ -2113,7 +2113,7 @@ async function renderCookieList() {
     cookieProfileList.innerHTML = "";
 
     if (!profiles.length) {
-        cookieProfileList.innerHTML = `<div class="cookie-empty">No cookie profiles yet. Import a cookies.txt, paste one, or add a browser profile above.</div>`;
+        cookieProfileList.innerHTML = `<div class="cookie-empty">No cookie profiles yet. Import a cookies.txt (Netscape export from a cookie-editor extension), paste one, or add a browser profile above.</div>`;
         return;
     }
 

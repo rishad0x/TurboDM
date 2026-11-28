@@ -49,7 +49,8 @@ export function validateNetscapeCookies(text) {
 
     if (result.cookieCount === 0) {
         result.error = "No valid cookies found. Expected Netscape format (cookies.txt) — " +
-            "7 tab-separated fields per line. You can export one via a browser extension like 'Get cookies.txt'.";
+            "7 tab-separated fields per line. Export one from your browser with a cookie-editor extension " +
+            "(Cookie-Editor → Export → Netscape, or 'Get cookies.txt LOCALLY'), then import the file here.";
         return result;
     }
 
