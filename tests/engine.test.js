@@ -197,3 +197,29 @@ describe("TaskManager.createTask validation", () => {
         expect(getCaptured().saveDir).toBe("C:\\tmp\\turbodm-test");
     });
 });
+
+describe("TaskManager.createTask audio default mapping", () => {
+    test("quality 'audio' becomes audioOnly with no quality selector", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "C:\\tmp\\turbodm-test" });
+        let captured = null;
+        tm.engine.addDownload = async (opts) => {
+            captured = opts;
+            return { id: "stub", toJSON: () => ({ id: "stub" }) };
+        };
+        await tm.createTask({ url: "https://example.com/v.mp4", quality: "audio" });
+        expect(captured.ytOptions.audioOnly).toBe(true);
+        expect(captured.ytOptions.quality).toBeNull();
+    });
+
+    test("an explicit quality passes through untouched", async () => {
+        const tm = new TaskManager({ storagePath: null, defaultSaveDir: "C:\\tmp\\turbodm-test" });
+        let captured = null;
+        tm.engine.addDownload = async (opts) => {
+            captured = opts;
+            return { id: "stub", toJSON: () => ({ id: "stub" }) };
+        };
+        await tm.createTask({ url: "https://example.com/v.mp4", quality: 720 });
+        expect(captured.ytOptions.audioOnly).toBe(false);
+        expect(captured.ytOptions.quality).toBe(720);
+    });
+});

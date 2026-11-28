@@ -242,6 +242,19 @@ async function resolveCookieArgs(profileId) {
     return cookieManager.resolveProfileArgs(profileId ?? null);
 }
 
+function withDefaultYtOptions(data) {
+    const s = settingsStore?.getAll() || {};
+    const filled = { ...data };
+    if (filled.quality === undefined) filled.quality = s.defaultQuality ?? "best";
+    if (filled.mergeFormat === undefined) filled.mergeFormat = s.preferredFormat || null;
+    if (filled.concurrentFragments === undefined) filled.concurrentFragments = s.concurrentFragments || null;
+    if (filled.limitRate === undefined) filled.limitRate = s.limitRate || null;
+    if (filled.embedThumbnail === undefined) filled.embedThumbnail = !!s.embedThumbnail;
+    if (filled.embedMetadata === undefined) filled.embedMetadata = !!s.embedMetadata;
+    if (filled.proxy === undefined) filled.proxy = s.proxy || null;
+    return filled;
+}
+
 function setupIPC() {
         ipcMain.handle("probe-url", async (_event, { url, cookieProfileId } = {}) => {
         try {
@@ -273,7 +286,7 @@ function setupIPC() {
     });
 
         ipcMain.handle("create-task", async (_event, data = {}) => {
-        const task = await taskManager.createTask(data);
+        const task = await taskManager.createTask(withDefaultYtOptions(data));
         return task.toJSON ? task.toJSON() : task;
     });
 
