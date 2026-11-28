@@ -1,0 +1,8 @@
+# Dev-only feed config for electron-updater: lets `bun start` run a real
+# check against GitHub Releases (app.isPackaged is false in dev, where
+# electron-updater reads this file instead of resources/app-update.yml).
+# Never packaged — the build's files list does not include it.
+provider: github
+owner: rishad0x
+repo: TurboDM
+updaterCacheDirName: turbodm-updater

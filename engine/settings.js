@@ -22,6 +22,7 @@ export function defaultSettings(defaultSaveDir = null) {
         defaultCookieProfileId: null,
         ytdlpChannel: "stable",
         autoUpdateYtdlp: false,
+        autoCheckAppUpdates: true,
         preferredFormat: "mp4",
         defaultQuality: "best",
         alwaysAsk: true,
@@ -117,6 +118,7 @@ export function sanitizeSettings(patch) {
         }
     }
     bool("autoUpdateYtdlp");
+    bool("autoCheckAppUpdates");
     bool("alwaysAsk");
 
     if ("preferredFormat" in p) {
@@ -209,6 +211,7 @@ export function mergeSettings(raw, defaults) {
 
     if (UPDATE_CHANNELS.includes(r.ytdlpChannel)) merged.ytdlpChannel = r.ytdlpChannel;
     coerceBool("autoUpdateYtdlp");
+    coerceBool("autoCheckAppUpdates");
     coerceBool("alwaysAsk");
 
     if (MERGE_FORMATS.includes(r.preferredFormat)) merged.preferredFormat = r.preferredFormat;

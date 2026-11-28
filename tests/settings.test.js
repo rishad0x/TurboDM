@@ -22,6 +22,7 @@ describe("defaultSettings", () => {
         expect(d.defaultQuality).toBe("best");
         expect(d.ytdlpChannel).toBe("stable");
         expect(d.autoUpdateYtdlp).toBe(false);
+        expect(d.autoCheckAppUpdates).toBe(true);
         expect(d.alwaysAsk).toBe(true);
         expect(d.defaultCookieProfileId).toBeNull();
         expect(d.proxy).toBe("");
@@ -147,6 +148,13 @@ describe("mergeSettings", () => {
         expect(m.preferredFormat).toBe("webm");
         expect(m.proxy).toBe("http://p:1");
         expect(m.defaultQuality).toBe("max");
+    });
+
+    test("autoCheckAppUpdates defaults on for pre-existing stores and honors stored value", () => {
+        // pre-updater settings files have no autoCheckAppUpdates key → default
+        expect(mergeSettings({}, defaults).autoCheckAppUpdates).toBe(true);
+        expect(mergeSettings({ autoCheckAppUpdates: false }, defaults).autoCheckAppUpdates).toBe(false);
+        expect(sanitizeSettings({ autoCheckAppUpdates: "yes" }).errors.length).toBe(1);
     });
 
     test("theme and boolean prefs survive a restart (regression: 5 keys reset on every launch)", () => {

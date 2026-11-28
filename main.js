@@ -30,6 +30,7 @@ let CookieManager = null;
 let ACCOUNT_ACCESS_NOTICE = "";
 let SettingsStore = null;
 let ytdlpHelper = null;
+let appUpdaterMod = null;
 
 let mainWindow = null;
 let taskManager = null;
@@ -428,6 +429,15 @@ function setupIPC() {
         return await ytdlpHelper.updateBinary(channel);
     });
 
+    ipcMain.handle("app-update:status", async () => {
+        return appUpdaterMod?.getAppUpdateStatus() ??
+            { supported: false, portable: !!process.env.PORTABLE_EXECUTABLE_DIR, currentVersion: app.getVersion() };
+    });
+
+    ipcMain.handle("app-update:check", async () => appUpdaterMod.checkForAppUpdate());
+    ipcMain.handle("app-update:download", async () => appUpdaterMod.downloadAppUpdate());
+    ipcMain.handle("app-update:install", () => appUpdaterMod.installAppUpdate());
+
     ipcMain.handle("bun:status", async () => {
         try {
             const { stdout } = await execFileAsync("bun", ["--version"]);
@@ -616,6 +626,12 @@ async function initEngine() {
     const settingsMod = await import("./engine/settings.js");
     smartRouteMod = await import("./engine/smartRoute.js");
     ytdlpHelper = await import("./engine/ytdlp.js");
+    appUpdaterMod = await import("./app-updater.js");
+    await appUpdaterMod.initAppUpdater((payload) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send("app-update-event", payload);
+        }
+    });
 
     DownloadTask = engineMod.DownloadTask;
     DownloadEngine = engineMod.DownloadEngine;
@@ -650,6 +666,17 @@ function maybeAutoUpdateYtdlp() {
     } catch (_) {}
 }
 
+// Passive startup check: only announces availability, never downloads.
+function maybeCheckForAppUpdate() {
+    try {
+        if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+        if (!settingsStore?.getAll().autoCheckAppUpdates) return;
+        setTimeout(() => {
+            appUpdaterMod?.checkForAppUpdate().catch(() => {});
+        }, 12000);
+    } catch (_) {}
+}
+
 app.whenReady().then(async () => {
     await initEngine();
 
@@ -658,6 +685,7 @@ app.whenReady().then(async () => {
     await createWindow();
     createTray();
     maybeAutoUpdateYtdlp();
+    maybeCheckForAppUpdate();
 
     app.on("activate", () => {
         if (mainWindow) {

@@ -29,6 +29,11 @@ const api = {
     bunStatus: () => ipcRenderer.invoke("bun:status"),
     bunUpdate: () => ipcRenderer.invoke("bun:update"),
 
+    appUpdateStatus: () => ipcRenderer.invoke("app-update:status"),
+    appUpdateCheck: () => ipcRenderer.invoke("app-update:check"),
+    appUpdateDownload: () => ipcRenderer.invoke("app-update:download"),
+    appUpdateInstall: () => ipcRenderer.invoke("app-update:install"),
+
     selectFolder: (defaultPath) => ipcRenderer.invoke("select-folder", defaultPath),
     getDefaultSaveDir: () => ipcRenderer.invoke("get-default-save-dir"),
     openFile: (filePath) => ipcRenderer.invoke("open-file", filePath),
@@ -67,6 +72,11 @@ const api = {
         const handler = (_event, data) => callback(data);
         ipcRenderer.on("task-error", handler);
         return () => ipcRenderer.removeListener("task-error", handler);
+    },
+    onAppUpdateEvent: (callback) => {
+        const handler = (_event, data) => callback(data);
+        ipcRenderer.on("app-update-event", handler);
+        return () => ipcRenderer.removeListener("app-update-event", handler);
     }
 };
 
