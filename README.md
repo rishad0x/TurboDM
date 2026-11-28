@@ -75,6 +75,10 @@ Worth knowing:
 | Proxy | Applies to yt-dlp downloads only. |
 | Reduce transparency | Turns off the glass and acrylic effects — use it on weak GPUs or for screen recording. |
 
+## App updates
+
+TurboDM checks GitHub Releases for a newer version on startup (disable in Settings → App Updates) and whenever you click **Check for update** there. When one is found you get a toast — **Update now** downloads it, **Restart to install** hands over to the installer, which replaces the old version and relaunches. Nothing downloads without your click. The portable build cannot self-update — download new versions from the [Releases page](https://github.com/rishad0x/TurboDM/releases/latest).
+
 ## Keeping video sites working
 
 Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails with an extraction error: **Settings → yt-dlp → Check & Update**, or switch the channel to `nightly` and update again. The binary is managed by TurboDM (verified against yt-dlp's official SHA-256 checksums), so updates are one click. With auto-update enabled in Settings, TurboDM checks GitHub once per launch and downloads only when a newer version exists.
@@ -100,6 +104,7 @@ Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails
 - **A video that used to work now fails** — update yt-dlp (Settings → yt-dlp), or try the nightly channel.
 - **"Requested format is not available"** — the site returned no usable format (often bot-gating, or the picked quality disappeared between check and download). Retry, pick a different quality or cookie profile, or update yt-dlp.
 - **"Could not download the yt-dlp engine"** — GitHub was unreachable when the engine was being fetched. Check your connection/firewall, then Settings → yt-dlp → Check & Update. The installer already ships a working copy; this only matters for updates.
+- **App update check/download fails** — GitHub is unreachable from your network. Check your connection or firewall, then try Settings → App Updates again; you can always install manually from the Releases page.
 - **HTTP 429 / rate limited** — the server is throttling you. Wait a while, or download with a cookie profile for that site.
 - **Download slower than expected** — your line or the server is the limit, not the connection count. Compare with a speed test.
 - **Window looks plain / glass effects missing** — Settings → Reduce transparency is on, or your GPU driver dropped out.

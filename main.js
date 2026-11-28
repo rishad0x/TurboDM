@@ -626,12 +626,6 @@ async function initEngine() {
     const settingsMod = await import("./engine/settings.js");
     smartRouteMod = await import("./engine/smartRoute.js");
     ytdlpHelper = await import("./engine/ytdlp.js");
-    appUpdaterMod = await import("./app-updater.js");
-    await appUpdaterMod.initAppUpdater((payload) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send("app-update-event", payload);
-        }
-    });
 
     DownloadTask = engineMod.DownloadTask;
     DownloadEngine = engineMod.DownloadEngine;
@@ -655,6 +649,20 @@ async function initEngine() {
         sessionJarCreator: (targetUrl, cookieHeader) => cookieManager.createSessionJar(targetUrl, cookieHeader)
     });
     await taskManager.init();
+
+    // Updater init comes last: if it fails, downloads/settings keep working
+    // and the IPC handlers degrade to supported:false.
+    try {
+        appUpdaterMod = await import("./app-updater.js");
+        await appUpdaterMod.initAppUpdater((payload) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send("app-update-event", payload);
+            }
+        });
+    } catch (err) {
+        appUpdaterMod = null;
+        console.error("App updater init failed:", err?.message || err);
+    }
 }
 
 
