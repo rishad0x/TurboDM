@@ -165,18 +165,9 @@ export async function checkForAppUpdate() {
 }
 
 function handleTaskCompleted(json) {
-    if (watchedTaskId && json?.id === watchedTaskId) {
-        watchedTaskId = null;
-        finishVerification(json?.filePath || null, json?.totalSize || 0);
-        return;
-    }
-    // A deferred auto-install fires as soon as the download list goes idle.
-    if (autoInstallWhenIdle && downloadedInfo && !hasActiveDownloads()) {
-        autoInstallWhenIdle = false;
-        setTimeout(() => {
-            if (installNow()) app.quit();
-        }, 1500);
-    }
+    if (!watchedTaskId || json?.id !== watchedTaskId) return;
+    watchedTaskId = null;
+    finishVerification(json?.filePath || null, json?.totalSize || 0);
 }
 
 async function finishVerification(fp, totalSize) {
@@ -203,47 +194,21 @@ async function finishVerification(fp, totalSize) {
         downloadedAt: Date.now()
     };
     writeState(downloadedInfo);
-    if (hasActiveDownloads()) {
-        // Never kill in-progress downloads — wait for them to finish, then install.
-        autoInstallWhenIdle = true;
-        emit({ type: "downloaded", version: latest, filePath: fp, auto: false });
-    } else {
-        emit({ type: "downloaded", version: latest, filePath: fp, auto: true });
-        setTimeout(() => {
-            if (installNow()) app.quit();
-        }, 2500);
-    }
+    emit({ type: "downloaded", version: latest, filePath: fp });
     return getAppUpdateStatus();
 }
 
-function hasActiveDownloads() {
-    try {
-        const tasks = dm?.getAllTasks?.() || [];
-        return tasks.some(t => ["downloading", "connecting", "queued"].includes(String(t.status || "").toLowerCase()));
-    } catch (_) {
-        return false;
-    }
-}
-
-function installNow() {
-    const info = downloadedInfo || readState();
-    if (!info?.filePath || !fs.existsSync(info.filePath)) return false;
-    try {
-        const proc = spawn(info.filePath, [], { detached: true, stdio: "ignore" });
-        proc.unref();
-        return true;
-    } catch (_) {
-        return false;
-    }
-}
-
 export function installAppUpdate() {
-    if (!installNow()) throw new Error("No downloaded update to install");
+    const info = downloadedInfo || readState();
+    if (!info?.filePath || !fs.existsSync(info.filePath)) {
+        throw new Error("No downloaded update to install");
+    }
+    const proc = spawn(info.filePath, [], { detached: true, stdio: "ignore" });
+    proc.unref();
     setTimeout(() => app.quit(), 300);
 }
 
 let installOnQuit = false;
-let autoInstallWhenIdle = false;
 
 export function armInstallOnQuit() {
     installOnQuit = true;
@@ -252,6 +217,7 @@ export function armInstallOnQuit() {
 // Called from the app's before-quit: spawns the installer detached so it
 // survives the process exiting, and reports whether one was launched.
 export function runInstallerOnQuitIfArmed() {
+    if (!installOnQuit) return false;
     installOnQuit = false;
     const info = downloadedInfo || readState();
     if (!info?.filePath || !fs.existsSync(info.filePath)) return false;
