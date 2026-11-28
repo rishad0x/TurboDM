@@ -2797,27 +2797,31 @@ function setupIPCListeners() {
         if (payload.type === "available") {
             showToast(`Update ${payload.version} added to your download list`, "info", 6000);
         } else if (payload.type === "downloaded") {
-            showToast(`New update ${payload.version} downloaded — saved at:\n${payload.filePath}`, "update", 0, [
-                {
-                    label: "Install now",
-                    onClick: async () => {
-                        try { await api.appUpdateInstall(); } catch (err) {
-                            showToast(`Update install failed: ${String(err.message || err).split("\n")[0]}`, "error");
+            if (payload.auto) {
+                showToast(`Update ${payload.version} downloaded — installing now. TurboDM will restart…`, "success", 6000);
+            } else {
+                showToast(`New update ${payload.version} downloaded — saved at:\n${payload.filePath}`, "update", 0, [
+                    {
+                        label: "Install now",
+                        onClick: async () => {
+                            try { await api.appUpdateInstall(); } catch (err) {
+                                showToast(`Update install failed: ${String(err.message || err).split("\n")[0]}`, "error");
+                            }
+                        }
+                    },
+                    {
+                        label: "Show in folder",
+                        onClick: () => api.showInFolder(payload.filePath)
+                    },
+                    {
+                        label: "Install on restart",
+                        onClick: async () => {
+                            try { await api.appUpdateArmRestartInstall(); } catch (_) {}
+                            showToast("The update installs automatically when you exit TurboDM.", "info", 6000);
                         }
                     }
-                },
-                {
-                    label: "Show in folder",
-                    onClick: () => api.showInFolder(payload.filePath)
-                },
-                {
-                    label: "Install on restart",
-                    onClick: async () => {
-                        try { await api.appUpdateArmRestartInstall(); } catch (_) {}
-                        showToast("The update installs automatically when you exit TurboDM.", "info", 6000);
-                    }
-                }
-            ]);
+                ]);
+            }
         } else if (payload.type === "error") {
             showToast(`Update failed: ${String(payload.message || "").split("\n")[0]}`, "error");
         }
