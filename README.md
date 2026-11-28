@@ -77,7 +77,7 @@ Worth knowing:
 
 ## Keeping video sites working
 
-Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails with an extraction error: **Settings → yt-dlp → Check & Update**, or switch the channel to `nightly` and update again. The binary is managed by TurboDM (verified against yt-dlp's official SHA-256 checksums), so updates are one click.
+Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails with an extraction error: **Settings → yt-dlp → Check & Update**, or switch the channel to `nightly` and update again. The binary is managed by TurboDM (verified against yt-dlp's official SHA-256 checksums), so updates are one click. With auto-update enabled in Settings, TurboDM checks GitHub once per launch and downloads only when a newer version exists.
 
 ## Keyboard shortcuts
 
@@ -98,6 +98,8 @@ Sites change constantly and yt-dlp updates to keep up. If a video suddenly fails
 - **"The browser's cookie database is locked"** — close that browser completely, including the tray, and retry. Or use Option 1.
 - **Cookie export fails on Chrome/Edge** — newer versions encrypt cookies; the app can't read them. Use the extension method.
 - **A video that used to work now fails** — update yt-dlp (Settings → yt-dlp), or try the nightly channel.
+- **"Requested format is not available"** — the site returned no usable format (often bot-gating, or the picked quality disappeared between check and download). Retry, pick a different quality or cookie profile, or update yt-dlp.
+- **"Could not download the yt-dlp engine"** — GitHub was unreachable when the engine was being fetched. Check your connection/firewall, then Settings → yt-dlp → Check & Update. The installer already ships a working copy; this only matters for updates.
 - **HTTP 429 / rate limited** — the server is throttling you. Wait a while, or download with a cookie profile for that site.
 - **Download slower than expected** — your line or the server is the limit, not the connection count. Compare with a speed test.
 - **Window looks plain / glass effects missing** — Settings → Reduce transparency is on, or your GPU driver dropped out.
