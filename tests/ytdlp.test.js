@@ -15,6 +15,7 @@ import {
     parseSumsForAsset,
     parseTagFromLocation,
     repoForChannel,
+    isUpToDate,
     SUPPORTED_BROWSERS,
     MERGE_FORMATS
 } from "../engine/ytdlp.js";
@@ -359,6 +360,24 @@ describe("parseTagFromLocation", () => {
         expect(parseTagFromLocation("")).toBeNull();
         expect(parseTagFromLocation("https://github.com/yt-dlp/yt-dlp/releases")).toBeNull();
         expect(parseTagFromLocation("https://example.com/other/path")).toBeNull();
+    });
+});
+
+describe("isUpToDate", () => {
+    test("exact match means up to date", () => {
+        expect(isUpToDate("2026.11.23", "2026.11.23")).toBe(true);
+        expect(isUpToDate("2026.11.24.232815", "2026.11.24.232815")).toBe(true);
+    });
+
+    test("same-day stable vs nightly is NOT up to date (prefix-check regression)", () => {
+        expect(isUpToDate("2026.11.24", "2026.11.24.232815")).toBe(false);
+        expect(isUpToDate("2026.11.24.232815", "2026.11.24")).toBe(false);
+    });
+
+    test("missing either side means not up to date", () => {
+        expect(isUpToDate(null, "2026.11.23")).toBe(false);
+        expect(isUpToDate("2026.11.23", null)).toBe(false);
+        expect(isUpToDate("", "2026.11.23")).toBe(false);
     });
 });
 

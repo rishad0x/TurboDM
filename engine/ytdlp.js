@@ -808,7 +808,7 @@ export async function ensureBinary(forceDownload = false, channel = "stable") {
     const job = _ensureBinary(forceDownload, channel);
     if (!forceDownload) {
         ensureInFlight = job;
-        job.finally(() => { if (ensureInFlight === job) ensureInFlight = null; });
+        job.finally(() => { if (ensureInFlight === job) ensureInFlight = null; }).catch(() => {});
     }
     return job;
 }
@@ -862,11 +862,16 @@ export async function getVersion() {
 }
 
 
+export function isUpToDate(current, tag) {
+    if (!current || !tag) return false;
+    return current === tag;
+}
+
 export async function updateBinary(channel = "stable") {
     if (!UPDATE_CHANNELS.includes(channel)) {
         throw new Error(`Invalid update channel: "${channel}". Allowed: ${UPDATE_CHANNELS.join(", ")}`);
     }
-    const config = await ensureBinary();
+    const config = await ensureBinary(false, channel);
     if (!config.managed) {
         throw new Error("yt-dlp is a system install — TurboDM does not self-update binaries it does not own. Update it via your package manager.");
     }
@@ -877,7 +882,7 @@ export async function updateBinary(channel = "stable") {
     }
 
     const current = await getVersion();
-    if (current && (current === tag || tag.startsWith(`${current}.`))) {
+    if (isUpToDate(current, tag)) {
         return { message: `Already up to date (yt-dlp ${current}, channel: ${channel})`, version: current, path: config.path, updated: false };
     }
 
